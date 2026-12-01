@@ -149,13 +149,26 @@ export function CustomerDetailView({
         <Card>
           <CardHeader
             title="Activity"
-            description="Live records only. Quotations are live; shipments move to the live system in a later phase. Open quotations are drafts and sent quotations that have not expired."
+            description="Live records only. Active shipments are those not yet delivered. Open quotations are drafts and sent quotations that have not expired."
           />
           <CardBody>
             <DetailList
               columns={2}
               items={[
-                { label: 'Shipments', value: `${customer.shipments.active} active · ${customer.shipments.total} total` },
+                {
+                  label: 'Shipments',
+                  value: (
+                    <>
+                      {customer.shipments.active} active · {customer.shipments.total} total ·{' '}
+                      <Link
+                        href={`/shipments?view=all&customer=${customer.id}`}
+                        className="rounded text-blue-700 hover:underline focus-visible:outline-2 focus-visible:outline-blue-600"
+                      >
+                        View shipments
+                      </Link>
+                    </>
+                  ),
+                },
                 {
                   label: 'Quotations',
                   value: (

@@ -599,6 +599,388 @@ await step('no sideways scrolling at 390 px', async () => {
   await send('Emulation.clearDeviceMetricsOverride');
 });
 
+// --- Phase 3: shipments and tracking (2026-11-26) -------------------------------------------
+const OPERATIONS = 'a.wanjiru@freight-demo.example';
+let shipmentRef;
+
+await step('operations sees the live shipment list with view counts', async () => {
+  await signOut();
+  await signIn(OPERATIONS, DEMO);
+  await nav('/shipments?view=all');
+  const t = await text();
+  expect((await h1()) === 'Shipments', await h1());
+  expect(t.includes('Live data'), 'no live badge');
+  expect(t.includes('FMS-SEA-2610-0041'), 'seeded shipment missing');
+  expect(t.includes('Needs attention'), 'no attention view');
+  await shot('20-shipments-list');
+  await nav('/shipments?view=delayed');
+  expect((await text()).includes('FMS-ROAD-2610-0033'), 'seeded delayed shipment not in the delayed view');
+});
+
+await step('a seeded shipment shows milestones, customs summary and its booking', async () => {
+  await nav('/shipments/FMS-SEA-2610-0022');
+  const t = await text();
+  expect(t.includes('BKG-2610-0001'), 'booking link missing');
+  expect(t.includes('Packaging machinery'), 'cargo missing');
+  await nav('/shipments/FMS-AIR-2610-0019');
+  expect((await text()).includes('Fictional demo query'), 'customs query summary missing');
+});
+
+await step('operations creates a shipment from a confirmed booking', async () => {
+  const booking = await api('POST', '/api/backend/bookings', {
+    customerId: (await api('GET', '/api/backend/parties?role=customer&q=Kijani&limit=5')).body.items[0].id,
+    mode: 'sea', direction: 'import', origin: 'Jebel Ali, AE', destination: 'Mombasa', cargoSummary: '3 × 20ft GP, roofing sheets',
+    plannedEta: `${inDays(12)}T00:00:00+03:00`, estimatedValue: '100000',
+  });
+  // Operations cannot create bookings (quotations.manage); an admin makes and confirms it.
+  expect(booking.status === 403, `operations created a booking: ${booking.status}`);
+  await signOut();
+  await signIn(ADMIN.email, ADMIN.password);
+  const kijani = (await api('GET', '/api/backend/parties?role=customer&q=Kijani&limit=5')).body.items[0].id;
+  const made = await api('POST', '/api/backend/bookings', {
+    customerId: kijani, mode: 'sea', direction: 'import', origin: 'Jebel Ali, AE', destination: 'Mombasa',
+    cargoSummary: '3 × 20ft GP, roofing sheets', plannedEta: `${inDays(12)}T00:00:00+03:00`, estimatedValue: '100000',
+    creditDecision: { decision: 'proceed', reason: 'Browser check' },
+  });
+  expect(made.status === 201, `booking: ${made.status} ${JSON.stringify(made.body)}`);
+  const confirmed = await api('POST', `/api/backend/bookings/${made.body.reference}/confirm`, {});
+  expect(confirmed.status === 200, `confirm: ${confirmed.status}`);
+  await signOut();
+  await signIn(OPERATIONS, DEMO);
+  await nav(`/bookings/${made.body.reference}`);
+  await click('Create shipment');
+  await waitFor('location.pathname === "/shipments/new"', 'new shipment form');
+  await sleep(800);
+  expect((await text()).includes(`From booking ${made.body.reference}`), 'not prefilled from the booking');
+  await selectByLabel('shipment-assigned', 'A. Wanjiru');
+  await setField('shipment-equipment', '3 × 20ft GP');
+  await setField('shipment-packages', '96');
+  await setField('shipment-weight', '52000');
+  await shot('21-new-shipment');
+  await click('Create shipment');
+  await waitFor('/^\\/shipments\\/FMS-SEA-/.test(location.pathname)', 'redirect to the new shipment');
+  await sleep(800);
+  shipmentRef = decodeURIComponent((await url()).split('/')[2]);
+  const t = await text();
+  expect(t.includes('Booking confirmed'), 'default milestones missing');
+  expect(t.includes(made.body.reference), 'booking not linked');
+  await nav(`/bookings/${made.body.reference}`);
+  expect((await text()).includes(shipmentRef), 'booking does not list the shipment');
+});
+
+await step('status change records departure and completes the milestone', async () => {
+  await nav(`/shipments/${shipmentRef}`);
+  await setField('status-new', 'in_transit');
+  await sleep(200);
+  await setField('status-atd', nairobi(-120).slice(0, 16));
+  await click('Change status');
+  await waitFor('document.body.innerText.includes(\'to "In transit"\')', 'history entry');
+  const arrived = await api('POST', `/api/backend/shipments/${shipmentRef}/status`, { status: 'arrived' });
+  expect(arrived.status === 400 && arrived.body.details[0].field === 'ata', `arrived without ata: ${arrived.status}`);
+});
+
+await step('a delay with a revised date becomes the ETA, and resolving it restores the plan', async () => {
+  await nav(`/shipments/${shipmentRef}`);
+  await click('Record delay or issue');
+  await sleep(300);
+  await setField('issue-severity', 'high');
+  await setField('issue-reason', 'port_congestion');
+  await setField('issue-identified', nairobi(-30).slice(0, 16));
+  await setField('issue-detail', 'Vessel waiting at anchorage');
+  await setField('issue-revised', `${inDays(15)}T10:00`);
+  await setField('issue-notes', 'Agent confirmed the next berth window');
+  await click('Record delay');
+  await waitFor('document.body.innerText.includes("revised by an open delay")', 'revised ETA');
+  expect((await text()).includes('Needs attention'), 'no attention badge');
+  expect((await text()).includes('Agent confirmed the next berth window'), 'delay notes not shown');
+  await shot('22-shipment-delay');
+  await click('Update');
+  await sleep(300);
+  const delayId = (await api('GET', `/api/backend/shipments/${shipmentRef}`)).body.issues[0].id;
+  await setField(`issue-${delayId}-status`, 'resolved');
+  await sleep(200);
+  await setField(`issue-${delayId}-resolved`, nairobi(-5).slice(0, 16));
+  await setField(`issue-${delayId}-severity`, 'medium');
+  await setField(`issue-${delayId}-notes`, 'Berthed two days late');
+  await click('Save changes');
+  await waitFor('!document.body.innerText.includes("revised by an open delay")', 'ETA back to planned');
+  await waitFor('document.body.innerText.includes("Berthed two days late")', 'updated notes shown');
+  const after = (await api('GET', `/api/backend/shipments/${shipmentRef}`)).body.issues[0];
+  expect(after.severity === 'medium' && after.notes === 'Berthed two days late', `issue not updated: ${after.severity} ${after.notes}`);
+});
+
+await step('containers are added in the ISO format', async () => {
+  await setField('container-number', 'iolu 7654321');
+  await setField('container-type', 'dry_20');
+  await click('Add container');
+  await waitFor('document.body.innerText.includes("IOLU7654321")', 'container listed');
+  await setField('container-number', 'BAD1');
+  await setField('container-type', 'dry_20');
+  await click('Add container');
+  await waitFor('document.body.innerText.includes("four letters and seven digits")', 'format error');
+});
+
+await step('arrival and delivery; delivered is final', async () => {
+  await nav(`/shipments/${shipmentRef}`);
+  await setField('status-new', 'arrived');
+  await sleep(200);
+  await setField('status-ata', nairobi(-60).slice(0, 16));
+  await click('Change status');
+  await waitFor('document.body.innerText.includes(\'to "Arrived"\')', 'arrived');
+  await sleep(500);
+  await setField('status-new', 'delivered');
+  await sleep(200);
+  await setField('status-delivered', nairobi(-1).slice(0, 16));
+  await click('Change status');
+  await waitFor('document.body.innerText.includes("Delivered shipments are final")', 'delivered');
+  await shot('23-shipment-delivered');
+});
+
+await step('operations opens a standalone clearing job', async () => {
+  await nav('/shipments/new');
+  await selectByLabel('shipment-customer', 'Upeo Electronics Ltd');
+  await setField('shipment-mode', 'road');
+  await setField('shipment-direction', 'import');
+  await setField('shipment-origin', 'Mombasa');
+  await setField('shipment-destination', 'Nairobi ICD');
+  await setField('shipment-cargo', 'Clearing only: 1 × 20ft, electrical goods');
+  await click('Create shipment');
+  await sleep(500);
+  expect((await text()).includes('Enter the estimated arrival date.'), 'no ETA error');
+  await setField('shipment-eta', inDays(3));
+  await click('Create shipment');
+  await waitFor('/^\\/shipments\\/FMS-ROAD-/.test(location.pathname)', 'standalone created');
+  await sleep(600);
+  expect((await text()).includes('Job opened'), 'standalone milestones missing');
+});
+
+await step("the customer page links to that customer's shipments", async () => {
+  const customerId = (await api('GET', `/api/backend/shipments/${shipmentRef}`)).body.customer.id;
+  await nav(`/parties/${customerId}`);
+  await click('View shipments');
+  await waitFor('location.pathname === "/shipments"', 'shipments list');
+  await sleep(800);
+  const t = await text();
+  expect(t.includes("Showing one customer's shipments"), 'no customer filter note');
+  expect(t.includes(shipmentRef), 'customer shipment missing');
+  expect(!t.includes('FMS-AIR-2610-0038'), "another customer's shipment shown");
+});
+
+await step('sales can view shipments but not change them', async () => {
+  await signOut();
+  await signIn(SALES, DEMO);
+  await nav('/shipments');
+  expect(!(await text()).includes('New shipment'), 'sales sees New shipment');
+  await nav(`/shipments/${shipmentRef}`);
+  expect(!(await text()).includes('Record delay or issue'), 'sales sees delay form');
+  const r = await api('POST', `/api/backend/shipments/${shipmentRef}/issues`, { type: 'other' });
+  expect(r.status === 403, `sales wrote: ${r.status}`);
+});
+
+await step('no sideways scrolling on shipment pages at 390 px', async () => {
+  for (const path of ['/shipments', `/shipments/${shipmentRef}`, '/shipments/FMS-ROAD-2610-0033']) {
+    await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+    await nav(path);
+    expect(await noSideScroll(), `side scroll on ${path}`);
+  }
+  await shot('24-mobile-shipment', 390);
+  await send('Emulation.clearDeviceMetricsOverride');
+});
+
+// --- Connected workflow for the buyer demonstration (2026-11-26) ------------------------------
+// Continues from the quotation and booking created at the start of this run (`reference`,
+// `bookingRef`): quotation → confirmed booking → shipment → tracking → delivery.
+let flowShipment;
+
+await step('workflow: customers page lists a customer and opens it', async () => {
+  await signOut();
+  await signIn(ADMIN.email, ADMIN.password);
+  await nav('/parties');
+  await waitFor('document.body.innerText.includes("Baobab Crest Traders Ltd")', 'customer listed');
+  await evaluate(`[...document.querySelectorAll('a')].find((a) => a.innerText.trim() === 'Baobab Crest Traders Ltd').click()`);
+  await waitFor('/^\\/parties\\/\\d+$/.test(location.pathname)', 'customer page');
+  await sleep(800);
+  expect((await text()).includes('Baobab Crest Traders Ltd'), 'customer name missing');
+});
+
+await step('workflow: the converted quotation is booked and its booking confirmed', async () => {
+  const q = await api('GET', `/api/backend/quotations/${reference}`);
+  expect(q.body.booking?.reference === bookingRef, `quotation booking ${q.body.booking?.reference}`);
+  const b = await api('GET', `/api/backend/bookings/${bookingRef}`);
+  expect(b.body.status === 'confirmed', `booking is ${b.body.status}`);
+  expect(b.body.quotation?.reference === reference, 'booking does not link the quotation');
+});
+
+await step('workflow: operations creates a shipment from that booking', async () => {
+  await signOut();
+  await signIn(OPERATIONS, DEMO);
+  await nav(`/bookings/${bookingRef}`);
+  await click('Create shipment');
+  await waitFor('location.pathname === "/shipments/new"', 'new shipment form');
+  await sleep(800);
+  if (!(await evaluate('document.getElementById("shipment-eta").value'))) await setField('shipment-eta', inDays(25));
+  await click('Create shipment');
+  await waitFor('/^\\/shipments\\/FMS-SEA-/.test(location.pathname)', 'shipment page');
+  await sleep(800);
+  flowShipment = decodeURIComponent((await url()).split('/')[2]);
+  expect((await text()).includes(bookingRef), 'booking not linked on the shipment');
+});
+
+await step('workflow: shipment details are updated through the edit form', async () => {
+  await nav(`/shipments/${flowShipment}/edit`);
+  await setField('shipment-docref', 'IOL-SHA-990011');
+  await setField('shipment-vessel', 'MV Indigo Star');
+  await setField('shipment-equipment', '2 × 20ft GP');
+  await setField('shipment-packages', '220');
+  await click('Save changes');
+  await waitFor(`location.pathname === '/shipments/${flowShipment}'`, 'back on the shipment');
+  await sleep(800);
+  const t = await text();
+  expect(t.includes('IOL-SHA-990011') && t.includes('MV Indigo Star'), 'edits not shown');
+  expect(t.includes('Details updated'), 'no history entry');
+});
+
+await step('workflow: a milestone is recorded and departure follows', async () => {
+  await setField('milestone-actual', nairobi(-240).slice(0, 16));
+  await setField('milestone-note', 'Sailed on schedule');
+  await click('Save milestone');
+  await waitFor('document.body.innerText.includes("Milestone \\"Departed origin\\" marked completed")', 'milestone history');
+  const s = await api('GET', `/api/backend/shipments/${flowShipment}`);
+  expect(s.body.atd !== null, 'departure time not set from the milestone');
+});
+
+await step('workflow: a delay revises the current ETA', async () => {
+  await click('Record delay or issue');
+  await sleep(300);
+  await setField('issue-severity', 'medium');
+  await setField('issue-reason', 'carrier_schedule');
+  await setField('issue-identified', nairobi(-60).slice(0, 16));
+  await setField('issue-detail', 'Transhipment vessel rolled to the next sailing');
+  await setField('issue-revised', `${inDays(32)}T08:00`);
+  await click('Record delay');
+  await waitFor('document.body.innerText.includes("revised by an open delay")', 'revised ETA');
+  const s = await api('GET', `/api/backend/shipments/${flowShipment}`);
+  expect(s.body.currentEta.revised === true, 'API ETA not revised');
+});
+
+await step('workflow: an issue is recorded and an action taken is logged', async () => {
+  await click('Record delay or issue');
+  await sleep(300);
+  await setField('issue-type', 'documentation');
+  await sleep(200);
+  await setField('issue-severity', 'low');
+  await setField('issue-identified', nairobi(-30).slice(0, 16));
+  await setField('issue-detail', 'Packing list missing HS codes');
+  await click('Record issue');
+  await waitFor('document.body.innerText.includes("Packing list missing HS codes")', 'issue listed');
+  await sleep(500);
+  const issue = (await api('GET', `/api/backend/shipments/${flowShipment}`)).body.issues.find((i) => i.type === 'documentation');
+  await setField(`issue-${issue.id}-action`, 'Requested a corrected packing list from the shipper');
+  await evaluate(`document.getElementById('issue-${issue.id}-action').closest('li').querySelector('button').click()`);
+  await waitFor('document.body.innerText.includes("Requested a corrected packing list")', 'action logged');
+  await shot('25-workflow-issues');
+});
+
+await step('workflow: a container is added and shown', async () => {
+  await setField('container-number', 'IOLU1122334');
+  await setField('container-type', 'dry_20');
+  await setField('container-seal', 'SL-4410');
+  await click('Add container');
+  await waitFor('document.body.innerText.includes("IOLU1122334")', 'container listed');
+  const s = await api('GET', `/api/backend/shipments/${flowShipment}`);
+  expect(s.body.containers.some((c) => c.containerNumber === 'IOLU1122334' && c.sealNumber === 'SL-4410'), 'container not saved');
+});
+
+await step('workflow: status moves to in transit, then arrived with the arrival time', async () => {
+  await nav(`/shipments/${flowShipment}`);
+  await setField('status-new', 'in_transit');
+  await click('Change status');
+  await waitFor('document.body.innerText.includes(\'to "In transit"\')', 'in transit');
+  await sleep(500);
+  await setField('status-new', 'arrived');
+  await sleep(200);
+  await setField('status-ata', nairobi(-20).slice(0, 16));
+  await click('Change status');
+  await waitFor('document.body.innerText.includes(\'to "Arrived"\')', 'arrived');
+});
+
+await step('workflow: customs summary and history are shown', async () => {
+  const t = await text();
+  expect(t.includes('No customs entry recorded.'), 'customs summary missing');
+  for (const entry of ['Shipment created from booking', 'Details updated', 'Delay recorded', 'Issue recorded', 'Container IOLU1122334 added', 'to "Arrived"']) {
+    expect(t.includes(entry), `history lacks "${entry}"`);
+  }
+});
+
+await step('workflow: the booking shows its shipment and refuses cancellation', async () => {
+  await signOut();
+  await signIn(SALES, DEMO);
+  await nav(`/bookings/${bookingRef}`);
+  expect((await text()).includes(flowShipment), 'shipment not listed on the booking');
+  await click('Cancel booking…');
+  await sleep(200);
+  await setField('booking-cancel-reason', 'Customer changed plans');
+  await click('Cancel booking');
+  await waitFor('document.body.innerText.includes("already has shipments")', 'cancel refused');
+  const b = await api('GET', `/api/backend/bookings/${bookingRef}`);
+  expect(b.body.status === 'confirmed', `booking became ${b.body.status}`);
+});
+
+await step('workflow: delivery needs the delivery time, then the shipment is delivered', async () => {
+  await signOut();
+  await signIn(OPERATIONS, DEMO);
+  await nav(`/shipments/${flowShipment}`);
+  await setField('status-new', 'delivered');
+  await click('Change status');
+  await waitFor('document.body.innerText.includes("Enter the actual delivery time")', 'delivery time required');
+  await setField('status-delivered', nairobi(-1).slice(0, 16));
+  await click('Change status');
+  await waitFor('document.body.innerText.includes("Delivered shipments are final")', 'delivered');
+  await shot('26-workflow-delivered');
+});
+
+await step('workflow: the booking completes once its only shipment is delivered (2026-11-27)', async () => {
+  const b = await api('GET', `/api/backend/bookings/${bookingRef}`);
+  expect(b.body.status === 'completed', `booking is ${b.body.status}`);
+  await nav(`/bookings/${bookingRef}`);
+  const t = await text();
+  expect(t.includes('Completed') && t.includes('completed automatically'), 'completion not shown');
+  expect(!t.includes('Cancel booking'), 'completed booking still offers cancel');
+});
+
+await step('a confirmed booking of an on-hold customer cannot become a shipment (2026-11-27)', async () => {
+  await signOut();
+  await signIn(ADMIN.email, ADMIN.password);
+  const customer = await api('POST', '/api/backend/parties', { name: `Held Shipment Browser Ltd ${Date.now()}`, roles: ['customer'] });
+  const made = await api('POST', '/api/backend/bookings', {
+    customerId: customer.body.id, mode: 'sea', direction: 'import', origin: 'Jebel Ali, AE', destination: 'Mombasa', cargoSummary: 'Held check',
+  });
+  expect(made.status === 201, `booking ${made.status}`);
+  await api('POST', `/api/backend/bookings/${made.body.reference}/confirm`, {});
+  await api('PATCH', `/api/backend/parties/${customer.body.id}`, { accountStatus: 'on_hold' });
+  await signOut();
+  await signIn(OPERATIONS, DEMO);
+  await nav(`/shipments/new?booking=${made.body.reference}`);
+  expect((await text()).includes('is on hold, so'), 'no refusal on the new shipment page');
+  const r = await api('POST', '/api/backend/shipments', { bookingReference: made.body.reference });
+  expect(r.status === 409, `shipment created: ${r.status}`);
+});
+
+await step('demo pages load without errors and say which data is live', async () => {
+  await signOut();
+  await signIn(ADMIN.email, ADMIN.password);
+  const pages = {
+    '/': 'Demo data', '/parties': 'Live data', '/quotations': 'Live data', '/bookings': 'Live data', '/shipments': 'Live data',
+    [`/shipments/${flowShipment}`]: 'Live data', '/shipments/new': 'Live data', [`/shipments/${flowShipment}/edit`]: 'Live data', '/settings': 'Demo data',
+  };
+  for (const [path, badge] of Object.entries(pages)) {
+    await nav(path);
+    const t = await text();
+    expect(!t.includes('could not be loaded') && !t.includes('Something went wrong'), `error on ${path}`);
+    expect(t.includes(badge), `${path} does not show "${badge}"`);
+  }
+});
+
 console.log(results.join('\n'));
 console.log(`${results.filter((r) => r.startsWith('PASS')).length}/${results.length} passed`);
 console.log(`Screenshots: ${OUT}`);
