@@ -1,6 +1,6 @@
 # Backend implementation plan
 
-Status: **approved by the repository owner on 2026-11-03. Phase 0 is merged to `main`. Phase 1 is built and verified** on `feature/customers-phase1`, not yet merged (see the "As built" notes in §6). Phase 2 has not started. Decisions on the formerly open items are in §7. The audit behind this plan is in the root `CLAUDE.md` (LOG-20261029-2146-backend-audit).
+Status: **approved by the repository owner on 2026-11-03. Phase 0 is merged to `main`. Phase 1 is built and verified** on `feature/customers-phase1`, not yet merged (see the "As built" notes in §6). Phase 2 has not started. *(Update 2026-11-20: Phase 1 was merged as PR #4 (`d966e35`) on 2026-11-04. Phase 2 is built and verified, committed and pushed on `feature/quotations-phase2`, and awaits PR review; see its "As built" notes in §6.)* Decisions on the formerly open items are in §7. The audit behind this plan is in the root `CLAUDE.md` (LOG-20261029-2146-backend-audit).
 
 ## 1. Decisions
 
@@ -146,6 +146,64 @@ Every phase: feature branch and PR; DTO validation; business rules in services a
 - Bookings: converting an accepted quotation creates the booking automatically (409 if one exists); standalone creation, confirm, cancel with a reason. Charge types read endpoint.
 - Credit-limit check at booking: warning, then proceed or block. Only `credit.override` holders may proceed; every decision is recorded in `CreditCheck`.
 - Frontend: quotation pages go live; KES only; a minimal booking list and detail.
+
+- **As built (2026-11-20, LOG-20261120-1412-phase2-done in `CLAUDE.md`; committed on `feature/quotations-phase2`, awaiting PR review):**
+  - No schema change and no migration. No new permission codes:
+    - quotations and bookings use `quotations.view` and `quotations.manage`, which the seed describes as covering bookings;
+    - the override uses `credit.override`;
+    - credit decisions on a booking are shown only with `parties.billing.view`.
+  - **Credit rule (decided by the operator, 2026-11-20).** The check runs when the customer has a credit limit and the outstanding issued-invoice balance (the Phase 1 `outstanding` figure) plus the booking's value exceeds it.
+    - The value is the quotation total, or an `estimatedValue` for a booking without a quotation (required when the customer has a limit). It is stored only in `CreditCheck`.
+    - Until invoicing exists, the outstanding balance is always zero.
+  - **Credit decisions:**
+    - Without a decision, the API answers 409 with the figures.
+    - "Proceed" needs `credit.override`.
+    - "Stop" is recorded, and the API answers 409 without creating a booking.
+  - **Quotations:**
+    - Editable while `draft` or `sent`, as this plan says. The older frontend contract allowed drafts only.
+    - `expired` is derived from `validUntil` on the Nairobi calendar and never stored.
+    - Transitions follow the frontend's: `accepted → declined` is allowed until a booking exists.
+    - Duplicating is `POST /api/quotations` with `duplicatedFrom`.
+    - Totals are calculated in SQL with the frontend's rounding rule. A line's tax category defaults to its charge type's, or `standard`; this default should be part of the accountant's review of the tax defaults.
+  - **Archived customers** are refused for new quotations, bookings and conversions, and when moving a quotation to them. Existing quotations of a customer archived later can still be edited and change status.
+  - **Bookings:**
+    - No edit endpoint; this plan lists none.
+    - Confirm (pending only); cancel with a reason (pending or confirmed).
+    - `completed` is left for Phase 3.
+    - A cancelled converted booking cannot be replaced, because a quotation has at most one booking.
+  - **Frontend:**
+    - `/quotations` pages are live and require sign-in.
+    - `/bookings` and `/bookings/[reference]` are new.
+    - A reference the backend does not know falls back to the demo record, so demo pages' links still work.
+    - No page creates a standalone booking yet (the API exists). *(Update 2026-11-20, LOG-20261120-1543-phase2-complete: the New booking page `/bookings/new` now does, with the same credit-warning choices as conversion.)*
+  - **Fictional demo seed:** no quotations or bookings added yet. *(Update 2026-11-20, LOG-20261120-1501-phase2-batch1: added in `src/seed/demo-quotations.ts`, run by `npm run db:seed:demo` after the companies:
+    - 8 quotations mirroring the frontend demo records, with the same references (`QT-2609-0038` to `QT-2610-0057`), one line each at 0% tax; fictional sent and decision times;
+    - 2 confirmed bookings (`BKG-2610-0001`, `BKG-2610-0002`) for the two quotations the demo shows as booked;
+    - counters only moved forward.
+    It is separate from `seedDemo` because the end-to-end tests call `seedDemo` and expect fresh counters.)*
+  - **Credit approval step (2026-11-20, LOG-20261120-1514-credit-approval; not committed).** The operator instructed: "implement this permission adjustment, add tests for Sales creating a booking and Finance/Management approving it". The exact adjustment was not written down. The question asking for it was declined and the instruction repeated, so this reading was implemented and recorded; the repository owner's approval is not confirmed.
+    - Staff without `credit.override` (Sales) may book over the limit with `request_approval`. The booking is pending and awaits approval.
+    - `credit.override` holders (Finance, Management, Admin) approve or reject it with `POST /api/bookings/:reference/credit-approval`, which needs `credit.override` + `quotations.view` and **not** `quotations.manage`. Rejecting cancels the booking. Confirmation waits for approval.
+    - Unchanged: the credit rule, the seeded role permissions (no new codes, no seed change) and the schema. The awaiting state is derived from the `credit_approval_requested` audit entry and the booking's `CreditCheck` rows; a dedicated column would be clearer, but that is a schema change and was not authorized.
+  - **Remediation batch 1 (2026-11-20), no new business rule:**
+    - A sent quotation's issue date cannot be moved after the day it was sent.
+    - A customer's "open quotations" leaves out expired ones.
+    - A quotation whose booking was cancelled shows "Booking cancelled" and stays unconvertible.
+    - The convert form takes carrier, carrier booking number and planned dates.
+    - The Customers page links to the customer's quotations.
+    - Demo fallback pages show the "Demo data" badge.
+  - **Seeded permissions:** only admin holds both `quotations.manage` and `credit.override`, so in practice only an admin can proceed past a limit. Changing this is a permission-data decision for the repository owner.
+- **Repository-owner decisions of 2026-11-26 (`CLAUDE.md` §17 answers, LOG-20261126-1725-phase2-owner-decisions):**
+  - **Approved as built:** the credit rule (outstanding issued-invoice balance + this booking's value; other open bookings are not added; customers without a limit are not checked); the separate credit-approval workflow (Sales request, Finance/Management/Admin approve or reject, approver recorded, no `quotations.manage` for approvers); the permission matrix unchanged; one booking per quotation, no re-conversion (duplicate instead); no booking edits, pending or confirmed; last save wins for quotations, audited; the four Phase 1 decisions of 2026-11-04.
+  - **Built on 2026-11-26:**
+    - **On-hold and closed customers** are refused for new quotations, duplicates, moving a quotation to them, conversions and standalone bookings (409, explaining the status and that management or an administrator must make the account active). Existing records stay readable and editable without changing the customer. Quotation views carry `customerNewWorkBlock` (`archived`, `on_hold`, `closed` or null). Confirming or approving an existing pending booking is not blocked (it is not new work).
+    - **Archiving** a customer is refused while they have undelivered shipments, pending or confirmed bookings, or open quotations (draft or sent and still valid, the same rule as the "open quotations" figure). The 409 names up to five references per kind in `details` (`shipments`, `bookings`, `quotations`).
+    - **Tax settings:** `GET /api/charge-types/tax-settings` and `PATCH /api/charge-types/:id/tax` (`defaultTaxCategory`, `defaultTaxRate` 0–100), audited as `tax_update`, behind the new admin-only permission `settings.tax.manage` (seed data only; no schema change). Saved quotation lines keep their values. Settings › Tax settings edits them and marks them **provisional: not reviewed by the accountant**. Per-line half-away-from-zero rounding is unchanged.
+  - **KRA PIN:** still no fixed format (up to 20 characters, unique, upper case). An admin-configurable format is a future requirement; it needs a settings store (a schema change) and is not part of Phase 2.
+- **Repository-owner decisions of 2026-11-27 (`CLAUDE.md` §17 questions 17 and 18), built on `feature/quotations-phase2`:**
+  - **Pending bookings of on-hold or closed customers** cannot be confirmed or credit-approved (409 explaining the status). Cancelling and rejecting stay possible. Booking views carry `customerNewWorkBlock`, and the booking page explains the block instead of offering Confirm or Approve.
+  - **Archiving** is also refused while the customer has an **accepted quotation without a booking** (`details` field `acceptedQuotations`). A quotation with any booking, even a cancelled one, counts as booked.
+  - **Tax settings (question 16, answered later on 2026-11-27):** stay administrator-only. Only admin holds `settings.tax.manage`; Finance does not receive it; the accountant reviews tax settings through an administrator. No permission change was needed.
 
 **Phase 3: Shipments and tracking**
 - Shipments from a booking or standalone (clearing-only). Server-side views: active, needs attention, arriving, customs, delayed.

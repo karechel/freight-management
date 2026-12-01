@@ -5,6 +5,7 @@ Written 2026-11-16 (LOG-20261116-1554-docs-restructure in `CLAUDE.md` §13), fro
 - **Authoritative source:** `docs/backend-implementation-plan.md` (approved by the repository owner on 2026-11-03). This file summarises it and adds status. If they disagree, the approved plan wins; record the difference in `CLAUDE.md` §13.
 - **Business rules and schema:** `docs/database-design.md`.
 - **API contracts:** `Frontend/frontend/docs/api-contracts.md`.
+- **Detailed backend roadmap (proposal, 2026-11-20, awaiting review):** `docs/BACKEND_IMPLEMENTATION_ROADMAP.md`. It details every phase from 0 to 18. It splits Phase 3 into 3A and 3B and Phase 4 below into Phases 4–16. Phase 5 below becomes Phase 17 (client data import), and deployment becomes Phase 18. Until the repository owner approves it, the numbering in this file stays in effect.
 
 Status labels: **Verified** (checks run and recorded) · **In progress** · **Not started** · **Scope to be agreed**.
 
@@ -71,7 +72,25 @@ Every phase, per the approved plan:
   - Nothing yet blocks new work for an archived customer (Phases 2–3 must check `archivedAt`).
   - Four decisions dated 2026-11-04 (`CLAUDE.md` §9) came from a session whose operator was not confirmed, and await the repository owner's review.
 
-### Phase 2 — Quotations and bookings · **Not started** (awaiting explicit approval)
+### Phase 2 — Quotations and bookings · **Complete and verified (2026-11-26); owner decisions answered and implemented; pushed on `feature/quotations-phase2`; awaiting the PR (opened in the browser by a contributor), review and merge**
+- **Owner decisions implemented (2026-11-26, LOG-20261126-1725-phase2-owner-decisions in `CLAUDE.md`):**
+  - The repository owner answered every question in `CLAUDE.md` §17 and approved the credit rule, the credit-approval workflow, the permission matrix, one booking per quotation, no booking edits and last-save-wins.
+  - Built: on-hold and closed customers blocked from new quotations and bookings; archiving refused while a customer has undelivered shipments, pending or confirmed bookings, or open quotations; admin-editable charge-type tax settings (new admin-only permission `settings.tax.manage`, no schema change); the browser checks committed as `Frontend/frontend/scripts/browser-checks.mjs` (26 checks, no new dependency).
+  - Checks: 137 unit, 168 end-to-end, 26/26 browser; `tsc`, lint and builds pass.
+  - **Still provisional:** the tax categories and rates have **not** been reviewed by the company's accountant. Admins can change them in Settings › Tax settings. This does not block Phase 2.
+  - **Future, not Phase 2:** an admin-configurable KRA PIN format (needs a settings store and a schema change).
+  - Closes when the PR is reviewed and merged by the repository owner. Phase 3 may then start (owner approval of 2026-11-26), not before.
+- **Completion status (2026-11-20, LOG-20261120-1543-phase2-complete):**
+  - Every item in the approved Phase 2 scope is built and tested, plus the audit's fixes and the credit-approval step.
+  - Final checks: 112 unit, 158 end-to-end, 22/22 browser; builds pass.
+  - Phase 2 is **not yet closed**: the PR has not been opened (no `gh` on this machine) or merged, and the owner decisions are listed in `CLAUDE.md` §17. Some of those answers may need further changes.
+- **Status update (2026-11-20, LOG-20261120-1412-phase2-done in `CLAUDE.md`):**
+  - Built after the operator's authorization. The as-built notes are in `docs/backend-implementation-plan.md` §6.
+  - Checks recorded: 104 unit tests, 142 end-to-end tests (30 of them new), 14 headless-browser checks; `tsc`, lint and builds pass in both apps.
+  - Committed as `ec5c760` on `feature/quotations-phase2` and pushed (LOG-20261120-1417-phase2-commit). Re-verified on the branch: the same results (LOG-20261120-1425-phase2-reconcile). Not merged into `main`; the PR awaits the repository owner.
+  - Still open: the repository owner's review of the credit rule decided on 2026-11-20, and the permission matrix (only admin can both book and override). Fictional quotations are not yet in the demo seed. *(Update 2026-11-20, LOG-20261120-1501-phase2-batch1: remediation batch 1 is done but not committed. It fixed the issue-date bug, the open-quotation count, the cancelled-booking display, the badge on demo fallback pages and the customer link; added carrier details to the convert form and fictional quotations and bookings to the seed. Checks: 108 unit, 145 end-to-end, 18/18 browser. Still open: the owner decisions listed in `CLAUDE.md` §14; the PR.)* *(Update 2026-11-20, LOG-20261120-1514-credit-approval: a credit-approval step was added at the operator's instruction (Sales request approval, Finance or Management approve or reject); not committed. Checks: 112 unit, 152 end-to-end, 21/21 browser.)*
+- The original plan text follows, unchanged.
+
 - **Depends on:** Phases 0 and 1 (customers, reference formats, permissions, audit).
 - **Schema:** none expected. `Quotation`, `QuotationLine`, `Booking`, `ChargeType`, `CreditCheck` and `NumberSequence` already exist. Confirm against `contract.prisma` before starting; any change needs approval and a reviewed migration.
 - **Backend:**
@@ -91,7 +110,7 @@ Every phase, per the approved plan:
   - API contracts are updated.
   - Phase 1's archived-customer gap is closed for quotations and bookings.
 
-### Phase 3 — Shipments and tracking · **Not started**
+### Phase 3 — Shipments and tracking · **Not started** (approved by the repository owner on 2026-11-26 to follow once Phase 2 passes its checks and is merged, with the provisional tax configuration documented)
 - **Depends on:** Phase 2 (bookings); clearing-only shipments can be created standalone.
 - **Schema:** none expected (`Shipment`, `Container`, `ShipmentMilestone`, `ShipmentIssue`, `CustomsEntry` exist).
 - **Backend:**

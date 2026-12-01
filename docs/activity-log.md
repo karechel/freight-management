@@ -1443,3 +1443,676 @@ After the Necessary corrections in 16.5 are reviewed and applied, the file is su
 - PR: `gh` is not installed on this machine, so the PR into `main` is opened on GitHub by a contributor, using the description given in the session. Check GitHub for whether it is open.
 - Database/schema changes: none in this step · Dependency changes: none. No checks were re-run for this entry: only `CLAUDE.md` changed after the final checks.
 - Working-tree status after: expected clean; verify with `git status`.
+
+### LOG-20261116-1549-resume-sync — Resume after break: read-only phase audit, switch to `main` and fast-forward pull
+- Time: session started 2026-11-16 14:49:20 +03:00; pull ran 15:48:42–15:48:48 +03:00; this entry written shortly after (Africa/Nairobi) — source: PowerShell `Get-Date`.
+- Contributor/session: collaborator's local clone (Git identity Sean Macharia, unchanged); **operator not confirmed in this session** (the Claude Code account signed in differs from the clone's Git identity; confirmation requested) / Claude Code (Opus 5.5).
+- **Instructions received:**
+  1. Pasted brief "Resume, Documentation Recovery and Phase Audit", relaying the repository owner's instructions:
+     - Pull `main`.
+     - Summarize Phases 0 and 1 and list the remaining phases.
+     - Restructure `CLAUDE.md` below the 150k-character limit.
+     - Do not implement Phase 2 yet.
+     - Stop before pulling if not on `main` or if the working tree is dirty.
+  2. Pasted standing instruction "Maintain a Complete and Accurate Activity Log in CLAUDE.md": log every session completely and factually, throughout the session, never rewriting history; a final documentation check before ending. This restates §9 and §15 rule 2, and now applies to every future session.
+  3. "yes, switch to main and pull".
+- **Starting state:**
+  - Branch `feature/frontend-foundation` = `9c5bdf3` = `origin/feature/frontend-foundation`.
+  - Working tree clean: no modified, staged or untracked files. No stashes.
+  - Local `main` = `883f93b`. `origin` = `https://github.com/karechel/freight-management.git`.
+- **Commands that changed state:**
+  - `git fetch origin --prune`:
+    - `origin/main` moved `883f93b` → `d966e35`.
+    - New remote branches: `feature/backend-foundation`, `feature/customers-phase1`, `feature/database-schema`.
+    - The PowerShell call reported exit code 255, although every command in it printed its output. The most likely cause is a final `Select-Object -First 80` truncating `git log` output; not investigated further.
+  - After the operator's approval: `git switch main`, then `git pull --ff-only origin main` → fast-forward `883f93b..d966e35`, 219 files changed. Afterwards `main` = `origin/main` (0 ahead, 0 behind) and the working tree was clean.
+  - Nothing was stashed, reset, merged or rebased, and nothing was pushed.
+- **Findings (read-only, from Git and from files on `origin/main`):**
+  - `feature/frontend-foundation` (`9c5bdf3`) is an ancestor of `origin/main`, so nothing on it is missing from `main`.
+  - The repository owner merged four PRs:
+    - #1 `f663dd2`: frontend.
+    - #2 `293a951`: database schema.
+    - #3 `ff7d6fb`: backend Phase 0 (`af73edf`).
+    - #4 `d966e35`: Phase 1 customers (`94a575f`). Merged 2026-11-04 11:40:52 +03:00; `git diff 94a575f d966e35` is empty.
+  - "Phase 0" and "Phase 1" now refer to the backend phases in `docs/backend-implementation-plan.md` (approved 2026-11-03). They are not the October frontend "phases 1–3".
+  - Phases 2 (quotations and bookings), 3 (shipments and tracking), 4 (remaining modules, scope "to be agreed") and 5 (client data import) are not started.
+  - The schema already has the 33 models Phases 2–3 need, including `Quotation`, `QuotationLine`, `Booking`, `CreditCheck` and `Shipment`.
+  - `CLAUDE.md` on `main`: 231,661 characters (`wc -m`) before this entry, over Claude Code's 150k-character limit. The 174.7k figure Claude Code reported was the older copy on `feature/frontend-foundation`.
+  - Discrepancy: §15 rule 7 names `docs/activity-log.md` for moved history; the brief proposes `docs/PROJECT_HISTORY.md`. Awaiting the operator's choice.
+- **Correction (to LOG-20261104-1135-phase1-commit and §5, §12, §14; originals left unchanged):** PR #4 **was merged** into `main` as `d966e35` on 2026-11-04 11:40:52 +03:00, by the GitHub account recorded as committer "Chelsea Nyaga" (Git metadata). The merge was not logged before this entry. §5 rows and §12 items that say "branch, not merged" for Phase 0 or Phase 1 are out of date: both are on `main`.
+- **Checks and tests:**
+  - Not run in this session: `tsc`, lint, unit, end-to-end and browser tests, and builds.
+  - No `node_modules` reinstall (`npm ci`), no `.env` changes, no Prisma or database commands.
+  - The Phase 0/1 results quoted to the operator were the recorded ones in §11, not re-verified.
+- **Deliberately not changed:**
+  - Application code, configuration, dependencies, schema, migrations.
+  - `CLAUDE.md` restructuring, pending the operator's decisions on the history file name and on direct-to-`main` vs. branch and PR. §5, §12 and §14 are not rewritten yet; the correction above records the facts.
+  - Phase 2 not started (explicit approval required).
+- **Outside the repository:**
+  - Session scratchpad: `main-CLAUDE.md`, `plan.md`, `dbdesign.md` (copies via `git show origin/main:…`) and `session-notes-20261116.md` (running notes).
+  - The first extraction failed because the scratchpad folder did not exist yet; it was created and the command retried.
+  - Claude Code memory note `log-every-phase-in-claude-md.md`, rewritten to hold the standing logging instruction.
+- **This machine still needs setup before backend work** (not done; each step that writes to a database needs approval):
+  - Node 24.20.0 (`.nvmrc`).
+  - `npm ci` in both apps.
+  - Backend `.env` entries (`JWT_SECRET`, `CORS_ORIGINS`, admin and demo passwords; see `Backend/backend/.env.example`).
+  - A local PostgreSQL with migrations and `npm run db:seed` (plus `db:seed:demo`).
+  - This machine's database state is unknown.
+- **Awaiting decisions:**
+  1. History file name (`docs/activity-log.md` or `docs/PROJECT_HISTORY.md`).
+  2. Commit the documentation restructure straight to `main`, or via a branch and PR.
+  3. Operator identity for the log.
+  4. Approval to start Phase 2.
+  5. Repository owner's review of the four 2026-11-04 decisions (§9).
+- Database/schema changes: none · Dependency changes: none · Application code: unchanged by this session.
+- Files edited: `CLAUDE.md` (this entry only). Commit: not committed · Pushed: no.
+- Working-tree status after: branch `main` = `origin/main` = `d966e35`; `CLAUDE.md` modified (this entry); nothing staged.
+
+### LOG-20261116-1554-docs-restructure — `CLAUDE.md` split below the size limit; history archived; roadmap written; committed to `main`
+- Time: 2026-11-16, from about 15:50 to 15:53:58 +03:00 (the label time), then the checks and commit below (Africa/Nairobi) — source: PowerShell `Get-Date`. The exact start time was not recorded.
+- Contributor/session: same session as LOG-20261116-1549-resume-sync; operator not confirmed / Claude Code (Opus 5.5).
+- **Instructions received:**
+  - "use docs/activity-log.md and commit straight to main".
+  - This answers the two questions in LOG-20261116-1549-resume-sync: the history file name (as §15 rule 7 already said), and committing the documentation directly to `main`.
+  - **Pushing was not mentioned**, so nothing is pushed until the operator approves it.
+- **Starting state:** branch `main` = `origin/main` = `d966e35`. Only `CLAUDE.md` modified (LOG-20261116-1549-resume-sync), at 241,385 characters.
+- **What changed:**
+  - **Created `docs/activity-log.md`** (about 189k characters). It holds, verbatim, the blocks taken from `CLAUDE.md` as committed at `d966e35` (`git show HEAD:CLAUDE.md`):
+    - Part A: former §16 audit.
+    - Part B: former §14 handover states.
+    - Part C: all 50 former §13 entries, LOG-20261005-2211-CK to LOG-20261104-1135-phase1-commit, oldest first.
+    - A short introduction with rules: do not edit; new entries go in `CLAUDE.md`; section numbers refer to the old layout.
+  - **Created `docs/IMPLEMENTATION_ROADMAP.md`:**
+    - the three meanings of "phase"
+    - the work done before the plan
+    - backend Phases 0–5 with status, dependencies, schema, endpoints, tests and completion criteria (criteria marked "proposed" where the approved plan has none)
+    - open items
+    - the former §6 recommendation list, unchanged, under "Superseded plans"
+  - **Rebuilt `CLAUDE.md`** (scratchpad script `split-claude.mjs` and text file `new-sections.md`):
+    - A "Read before making changes" block at the top lists the supporting documents.
+    - §1–§12 kept in place.
+    - §13: the template and LOG-20261116-1549-resume-sync, with a summary of the archived period and a pointer to it.
+    - §14 rewritten for the current state.
+    - §15 rules 1, 2 and 5 extended; rule 7 replaced by the archiving procedure; rule 8 explains old section numbers.
+    - §16 replaced by a pointer to archive Part A.
+  - **Living-section updates in `CLAUDE.md`**, factual and based on the merges recorded in LOG-20261116-1549-resume-sync:
+    - §3: heading, and the backend-foundation line.
+    - §4: rows for the two new docs.
+    - §5: Phase 0 and Phase 1 rows now say merged; module rows updated (auth Verified; customers Verified; users in progress; the rest planned).
+    - §6: replaced by a pointer to the roadmap; authorized-phases note extended (Phase 1 merged; Phase 2 not started and needs approval).
+    - §8: `GET /` removed.
+    - §12: items 1, 2, 5, 8, 9 and 12 now say "on `main`"; item 10 points to the roadmap.
+  - **Not changed:** §9 decisions, §10 setup, §11 results, and all archived entries. Earlier log entries are not edited; the facts that superseded them are recorded here and in LOG-20261116-1549-resume-sync. The `IMPLEMENTATION_ROADMAP.md`, `PROJECT_HISTORY.md` and `TECHNICAL_REFERENCE.md` layout in the brief was adapted:
+    - `docs/activity-log.md` is used instead of `PROJECT_HISTORY.md`, on the operator's instruction.
+    - **No `TECHNICAL_REFERENCE.md` was created.** §3, §4, §7, §10, §11 and §12 stay in `CLAUDE.md`, where every session loads them, because moving the history alone brought the file well under the limit.
+- **Checks run before the commit:**
+  - Scratchpad `verify-split.mjs` compares against `git show HEAD:CLAUDE.md`. Results:
+    - The former §13 entry block, §14 and §16 bodies appear verbatim in the archive.
+    - 50 entries in HEAD and 50 in the archive, in the same order, none missing.
+    - No archived entry is duplicated in `CLAUDE.md`.
+  - Sizes: `CLAUDE.md` 61,064 characters before this paragraph was added (limit 150,000); `docs/activity-log.md` 189,118.
+  - `git diff --check` → exit 0. `git diff --no-index --check` on the two new files → no whitespace errors (exit 1 only because the files differ from `/dev/null`).
+  - Git warned that LF will be replaced by CRLF in this working copy (`core.autocrlf=true`); committed content is LF.
+  - Pattern scan of the three files for connection strings, `password=`, `secret=`, private keys and personal email domains → no matches.
+- **Commit:** only `CLAUDE.md`, `docs/activity-log.md` and `docs/IMPLEMENTATION_ROADMAP.md` are staged. Commit message: "docs: archive activity log, add implementation roadmap and slim CLAUDE.md", parent `d966e35`, directly on `main`. A file cannot record its own hash; see `git log -1 main`. **Not pushed** (not yet authorized). The hash is recorded in a follow-up entry.
+- **Failed attempt / correction:** the entry label was first written in advance as `…-1602-…`. The actual time was 15:53:58, so it was renamed to `…-1554-…` in `CLAUDE.md`, the archive introduction and the roadmap with `sed` (5 occurrences). Archived entries were not touched.
+- **Outside the repository** (session scratchpad): `split-claude.mjs`, `new-sections.md`.
+- Database/schema changes: none · Dependency changes: none · Application code and configuration: unchanged · Tests: none run (documentation only).
+
+### LOG-20261116-1555-commit-confirmed — Result of the LOG-20261116-1554-docs-restructure commit (not pushed)
+- Time: 2026-11-16 15:55:08 +03:00 (commit), 15:55:09 (check) (Africa/Nairobi) — source: `git log`, PowerShell `Get-Date`.
+- Contributor/session: same session; operator not confirmed / Claude Code (Opus 5.5).
+- Commit: `773db22` (`773db22c83cc3a11248b4ec60f271a5966b5b136`), parent `d966e35`, on `main`, authored under this clone's Git identity (Sean Macharia; unchanged). 3 files: 1,777 insertions, 1,450 deletions; two files created. `git commit` exit 0.
+- Committed `CLAUDE.md`: 62,568 characters.
+- **Not pushed:** `main` is 1 commit ahead of `origin/main` (`d966e35`). Pushing needs the operator's approval.
+- **This entry is uncommitted.** It goes into the next approved commit.
+- Working-tree status after: `CLAUDE.md` modified (this entry only); nothing staged.
+
+### LOG-20261116-1657-push — Commit the follow-up entry and push `main`
+- Time: 2026-11-16 16:57:08 +03:00 (Africa/Nairobi) — source: PowerShell `Get-Date`.
+- Contributor/session: same session; operator not confirmed / Claude Code (Opus 5.5).
+- **Instruction received:** "commit the log entry and push to main". This authorizes pushing `773db22` and this commit.
+- **Starting state:** `main` = `773db22`; `git fetch origin` → `origin/main` still `d966e35` (1 ahead, 0 behind), so the push is a fast-forward. Only `CLAUDE.md` modified (LOG-20261116-1555-commit-confirmed).
+- **What changed:** this entry and LOG-20261116-1555-commit-confirmed committed (`CLAUDE.md` only), then `git push origin main` (no force).
+- **Push result:** a commit cannot record its own hash or the push that follows it. Verify with `git ls-remote origin main`, which should match `git rev-parse main`. If the push had failed, the next session must record that here as a new entry.
+- Database/schema changes: none · Dependency changes: none · Application code: unchanged · Tests: none run (documentation only).
+- **Still open:** approval to start Phase 2; operator identity; the repository owner's review of the four 2026-11-04 decisions; machine setup for backend work (§14).
+
+### LOG-20261116-1658-session-close — Push confirmed; operator identified; session closed
+- Time: 2026-11-16 16:58:25 +03:00 (Africa/Nairobi) — source: PowerShell `Get-Date`.
+- Contributor/session: **Sean (collaborator)**, stated by the operator in this session ("Sean worked on this session") / Claude Code (Opus 5.5). This applies to every 2026-11-16 entry above (LOG-20261116-1549-resume-sync to LOG-20261116-1657-push), which said "operator not confirmed". Those entries are not edited. The Claude Code account signed in during the session belongs to a different person than the Git identity; the operator's statement is recorded as given.
+- **Instruction received:** "just make sure everything is committed and pushed for now. Sean worked on this session".
+- **Push result for LOG-20261116-1657-push (verified):** `git push origin main` → `d966e35..3bcc128 main -> main`. Afterwards `git ls-remote origin main` = `git rev-parse main` = `3bcc128186e8cc8f06eb5f40dba88abf5b9b9d0d`; working tree clean.
+- **What changed:** this entry, and §14 "Awaiting decisions" (operator identity removed as resolved). Committed and pushed to `main` with the operator's authorization. The hash of this commit is visible with `git log -1 main`.
+- **Not done (deliberately):** Phase 2 not started; no machine setup; no tests, builds or database commands. Database/schema changes: none · Dependency changes: none · Application code: unchanged.
+- **Unfinished items for the next session:**
+  - Approval to start Phase 2.
+  - The repository owner's review of the four 2026-11-04 decisions (§9).
+  - Machine setup for backend work on this clone (§14).
+- Working-tree status after: expected clean, with `main` = `origin/main`. Confirm with `git status` at the start of the next session.
+
+### LOG-20261120-1246-backend-roadmap — Detailed backend roadmap written (planning and documentation only)
+- Time: session started 2026-11-20 12:46:18 +03:00; this entry written 12:56:36 +03:00 (Africa/Nairobi). Source: PowerShell `Get-Date`.
+- Contributor/session: collaborator's local clone (Git identity Sean Macharia). The operator has **not been confirmed in this session**; the Claude Code account signed in differs from the Git identity, as on 2026-11-16. Model: Claude Code (Opus 5.5).
+- **Instruction received:** pasted brief "TASK: Fully Document the Backend Implementation Roadmap in CLAUDE.md":
+  - Inspect the repository.
+  - Document every backend phase in detail: overview, features, database, backend, frontend, security, testing, dependencies, completion criteria.
+  - Explain the sequence and recommend a first phase.
+  - Keep facts, requirements, proposals, decisions and external dependencies separate.
+  - Use a dedicated document if `CLAUDE.md` would grow too large.
+  - Log the session.
+  - Strictly no code, schema, migration, database, dependency, environment or config changes; no deploy, **no commit or push**.
+- **Starting state:** branch `main` = `origin/main` = `cbad567` (after a `git fetch origin --prune`, which changed nothing); working tree clean.
+- **Inspected (read-only):**
+  - This file.
+  - `docs/IMPLEMENTATION_ROADMAP.md`, `docs/backend-implementation-plan.md`, `docs/database-design.md`.
+  - `Backend/backend/src/prisma/contract.prisma` (whole file).
+  - The backend `src/` tree and `package.json`.
+  - `src/seed/setup-data.ts` (roles and permissions) and `src/seed/demo.ts` (partner roles).
+  - `src/parties/parties.dto.ts` (accepts all five party roles).
+  - `Backend/backend/test/` listing; `migrations/app/` listing; `.env.example` (key names only, values not printed).
+  - `Frontend/frontend/docs/api-contracts.md`, `lib/types.ts`, the `lib/` and `app/**/page.tsx` listings, and `lib/access.ts` (role names).
+  - `node_modules/@nestjs/platform-express/package.json`: it depends on `multer` 2.4.0, so file uploads need no new dependency.
+- **Findings recorded in the roadmap (schema gaps, not changed):**
+  - No FCL/LCL field.
+  - No `cancelled` shipment status.
+  - No shipper or consignee fields.
+  - One agent per shipment.
+  - No supplementary-invoice flag.
+  - No customs item (HS code) lines.
+  - No document scan status or agent-visibility flag.
+  - No `documentation` or `agent` role seeded.
+  - The `AgentRoute`, `CostEstimate`, notification, company-settings and integration-log tables do not exist.
+  - Conflict: the brief lists M-Pesa, but the repository owner removed it from scope on 2026-10-26. The roadmap keeps it out of scope and lists the conflict as a decision.
+  - Differences between `api-contracts.md` and the approved conventions (URL prefix, error format, cents vs decimals, editing sent quotations) are listed in the roadmap's §2.3.
+- **Files created:** `docs/BACKEND_IMPLEMENTATION_ROADMAP.md` (about 119k characters). It holds 20 phase sections: 0, 1, 2, 3A, 3B and 4–18. It also covers the sequence, 37 open decisions and external dependencies. It is assembled from five draft parts in the session scratchpad (`r1.md`–`r5.md`, outside the repository).
+- **Files edited:**
+  - `CLAUDE.md`: "Read before" block, §4 row, §6 note, §14 next actions, and this entry.
+  - `docs/IMPLEMENTATION_ROADMAP.md`: a pointer to the new file at the top.
+  - No earlier log entry was edited.
+- **Roadmap status:** **proposal only.** `docs/backend-implementation-plan.md` stays authoritative until the repository owner approves it. The proposed renumbering is not in effect yet:
+  - Phases 0–3 keep their numbers, with Phase 3 split into 3A and 3B.
+  - The approved Phase 4 becomes Phases 4–16.
+  - The approved Phase 5 becomes Phase 17, and deployment becomes Phase 18.
+- **Recommended first phase:** Phase 2 (quotations and bookings), after:
+  - the baseline setup and test re-run on this clone;
+  - the "Before Phase 2" decisions;
+  - explicit approval.
+- **Checks run:** `wc -m` on the new file and `CLAUDE.md`; a count of the phase headings (20); `git status`. No tests, builds, lint, Prisma or database commands were run (documentation only).
+- Database/schema changes: none · Dependency changes: none · Application code, configuration and `.env`: unchanged · Processes started: none.
+- Commit: **not committed** · Pushed: **no** (the brief forbids both in this session).
+- Working-tree status after: `CLAUDE.md` and `docs/IMPLEMENTATION_ROADMAP.md` modified; `docs/BACKEND_IMPLEMENTATION_ROADMAP.md` untracked; nothing staged. Branch `main` = `cbad567`.
+- **Open:** review of the roadmap; the decisions in its §6; approval to start Phase 2; operator identity for this session; the repository owner's review of the 2026-11-04 decisions.
+
+### LOG-20261120-1300-approved-plan-review — Explanation of the approved backend plan (Phases 0–5); comparison with the proposal
+- Time: 2026-11-20 13:00:11 +03:00 (Africa/Nairobi) — source: PowerShell `Get-Date`.
+- Contributor/session: same session as LOG-20261120-1246-backend-roadmap; operator not confirmed / Claude Code (Opus 5.5).
+- **Instruction received:** pasted brief "TASK: Explain and Review the Existing Approved Backend Phase Plan":
+  - Explain approved Phases 0–5 in detail, and the order between them.
+  - Compare `docs/BACKEND_IMPLEMENTATION_ROADMAP.md` **without adopting its numbering**.
+  - Recommend how to proceed.
+  - Documentation and explanation only: no code, schema, migration, dependency, environment or config changes, no database writes, no deploy, no commit or push.
+- **Confirmed by the operator:** `docs/backend-implementation-plan.md` is authoritative. The Phases 0–18 file is a supporting proposal only. No document was changed to say otherwise.
+- **Starting state:** `main` = `origin/main` = `cbad567` (after `git fetch origin`). Still uncommitted from LOG-20261120-1246-backend-roadmap: `CLAUDE.md` and `docs/IMPLEMENTATION_ROADMAP.md` modified, `docs/BACKEND_IMPLEMENTATION_ROADMAP.md` untracked.
+- **Read:** the six documents named in the brief. All were already read in full earlier in this session; none changed in between (`git status`).
+- **Output:** the explanation was given in the session reply, not written to a file.
+- **Documentation problems found and reported, not fixed:**
+  - `docs/backend-implementation-plan.md`:
+    - Its status line still says Phase 1 is "not yet merged". It was merged as PR #4 (`d966e35`).
+    - Its Phase 1 rule "KRA PIN format" is superseded by the 2026-11-04 decision ("as built" note in the same section).
+  - `Frontend/frontend/docs/api-contracts.md`:
+    - "Before real operational data is handled" still says no authentication exists and CORS is hard-coded. Both are out of date since Phase 0.
+    - The older proposed sections differ from the approved conventions: no `/api` prefix, 422 `{ errors }` instead of 400 `details`, prices in cents, a sent quotation never edited, and quotation → shipment without a booking.
+  - `CLAUDE.md` §3: the architecture diagram still shows CORS hard-coded. §12 item 8 records the fix.
+  - `docs/database-design.md` says "33 tables" in some places and "34, including `User`" in §3. Both are correct depending on whether `User` is counted.
+  - The approved plan has no completion criteria for Phases 2–3 and no agreed scope for Phase 4.
+  - The approved Phase 5 includes "production security hardening and launch checks", but deployment is not authorized anywhere.
+- **Checks run:** `git status`, `git fetch`, `git rev-parse`. No tests, builds, Prisma or database commands.
+- Database/schema changes: none · Dependency changes: none · Application code and configuration: unchanged.
+- Commit: not committed · Pushed: no.
+- Working-tree status after: `CLAUDE.md` (both 2026-11-20 entries) and `docs/IMPLEMENTATION_ROADMAP.md` modified; `docs/BACKEND_IMPLEMENTATION_ROADMAP.md` untracked; nothing staged; `main` = `cbad567`.
+
+### LOG-20261120-1309-phase2-prep-audit — Read-only readiness check of this machine for Phase 2 (nothing changed)
+- Time: 2026-11-20 13:08:51 +03:00 (start) (Africa/Nairobi) — source: PowerShell `Get-Date`.
+- Contributor/session: same session; operator not confirmed / Claude Code (Opus 5.5).
+- **Instruction received:** "set up this machine for backend work", with the pasted brief "TASK: Prepare the Freight Management Repository for Backend Phase 2". The brief limits this session to read-only checks and a report. It forbids changing environment files, dependencies or code, database-writing commands, commit and push. It says to stop and wait for approval. Following the brief, **no setup step was carried out**.
+- **Repository:**
+  - `origin` = `https://github.com/karechel/freight-management.git`.
+  - Branch `main` = `cbad567`; after `git fetch origin --prune`, 0 ahead and 0 behind `origin/main`. No stashes.
+  - Uncommitted work, all from this session's documentation entries: `CLAUDE.md` and `docs/IMPLEMENTATION_ROADMAP.md` modified, `docs/BACKEND_IMPLEMENTATION_ROADMAP.md` untracked.
+- **Environment (values never displayed):**
+  - Node v24.20.0 (`C:\Program Files\nodejs`) in the root and both app folders; npm 11.19.0; `.nvmrc` 24.20.0.
+  - PostgreSQL 18: service `postgresql-x64-18` running, port 5432 open, `psql` installed. Earlier recorded runs used PostgreSQL 17.11 on another machine.
+  - Backend `.env` exists. Of the `.env.example` keys it has only `DATABASE_URL`, which is set. **Missing:** `JWT_SECRET` (required at startup), `CORS_ORIGINS` (optional, has a default), `PORT` (optional), `ADMIN_EMAIL`, `ADMIN_PASSWORD` and `DEMO_USER_PASSWORD` (needed by the seeds).
+  - Frontend `.env.local` exists with `NEXT_PUBLIC_API_URL` (the only key in its `.env.example`).
+- **Dependencies:**
+  - Backend `npm ls --depth=0` → ELSPROBLEMS. Missing: `@nestjs/jwt`, `class-transformer`, `class-validator`. The installed `node_modules` predates Phase 0, so `npm ci` is needed.
+  - Frontend `npm ls --depth=0` → all present.
+- **Checks run (all read-only):**
+  - Backend `npx tsc --noEmit --incremental false` → fails with TS2307 errors, all from the three missing packages.
+  - `npx prisma --version` → 8.0.0-rc.17.
+  - `npx prisma migration check` → all checks passed.
+  - `npx prisma db verify` → exit 4, `CONTRACT.MARKER_MISMATCH`: the database marker `a9d7a849…` is the original `User` contract, and the code expects `9e752599…`.
+  - `npx prisma db migrate --show` → 2 migrations would run: `20261026T1926_freight_core_schema` and `20261103T1857_add_reference_format`.
+  - Prisma also warned "agent skills are out of date (`prisma skills sync`)". Not acted on.
+  - Frontend: `npx tsc --noEmit --incremental false` → exit 2, TS2344 `AppRoutes` errors on `app/login/page.tsx` and `app/parties/[id]/edit/page.tsx`. The likely cause is stale generated route types in `.next/` (earlier sessions ran `next typegen` before `tsc`). Not confirmed.
+  - Frontend `npm run lint` → pass.
+- **Not run:**
+  - Backend lint, unit tests, end-to-end tests and build: their dependencies are missing.
+  - `next typegen` and the frontend build: they write `.next/`.
+  - Any database-writing command, `npm ci`, and anything that edits `.env`.
+- **Files outside the repository:** none. npm wrote its own debug log to the user's npm cache after the ELSPROBLEMS result.
+- Database/schema changes: none · Dependency changes: none · Application code, configuration and environment files: unchanged.
+- Commit: not committed · Pushed: no.
+- Working-tree status after: unchanged from the start of this entry, plus this entry in `CLAUDE.md`.
+- **Awaiting approval:**
+  1. `npm ci` in `Backend/backend`.
+  2. Adding the missing backend `.env` keys.
+  3. Migrating the local development database, after checking what data it holds.
+  4. `npm run db:seed` and `npm run db:seed:demo`.
+  5. `npm run test:e2e`, which creates and migrates a `*_test` database.
+  6. `next typegen` / the frontend build.
+
+### LOG-20261120-1315-phase2-start — Phase 2 authorized; blocked on setup approvals and one credit-check rule
+- Time: 2026-11-20 13:15:18 +03:00 (Africa/Nairobi) — source: PowerShell `Get-Date`.
+- Contributor/session: same session; operator not confirmed / Claude Code (Opus 5.5).
+- **Instruction received:** pasted brief "TASK: Implement Backend Phase 2 — Quotations and Bookings":
+  - The operator authorizes Phase 2 under the approved plan.
+  - No unapproved proposal features; no Phase 3 or later work.
+  - No database writes without explicit approval in this session.
+  - No dependency or environment changes unless authorized.
+  - Ask one clear question where a business rule is missing.
+  - No commit or push.
+- **Rechecked (read-only), unchanged since LOG-20261120-1309-phase2-prep-audit:**
+  - `main` = `origin/main` = `cbad567`, with the same uncommitted documentation.
+  - Backend packages `@nestjs/jwt`, `class-transformer` and `class-validator` still missing.
+  - Backend `.env` still has only `DATABASE_URL`.
+  - `prisma db verify` still reports "Hash mismatch".
+- **Read for Phase 2:**
+  - Backend: `src/references/references.service.ts` and `reference.types.ts`; `src/audit/audit.service.ts`; `src/auth/auth.decorators.ts`; `src/app.module.ts`; `src/common/` (`parse-id.pipe.ts`, `validation-exception.ts`, `pagination.dto.ts`); `src/prisma/db.ts` and `prisma.service.ts`; `src/parties/parties.service.ts`.
+  - Frontend: `lib/quotations.ts`, `lib/quotation-changes.ts`, `lib/money.ts`, `lib/quotation-form.ts`.
+- **Blocked on:**
+  1. Approval for `npm ci`, the `.env` keys and the database steps.
+  2. The operator's answer on the credit-check comparison at booking (exposure and attempted amount). The approved plan does not define it, and a standalone booking has no amount column.
+- No files changed except this entry.
+
+### LOG-20261120-1343-phase2-backend — Phase 2 backend written; unit tests, lint and build pass; end-to-end tests not yet run
+- Time: 2026-11-20, from 13:15 to about 13:43 +03:00 (Africa/Nairobi) — source: PowerShell `Get-Date` at the start; smoke-test log timestamp 13:42:12.
+- Contributor/session: same session; operator not confirmed / Claude Code (Opus 5.5).
+- **Answers received (question dialog, 13:2x):**
+  - Setup: **only "npm ci in backend" approved.** Not approved: migrating and seeding the development database, creating the `*_test` database for end-to-end tests, `next typegen` and the frontend build.
+  - `.env`: "I generate them". The missing keys were appended to `Backend/backend/.env` with random values, never printed: `JWT_SECRET`, `ADMIN_EMAIL` (a fictional `admin@freight-demo.example`), `ADMIN_PASSWORD`, `DEMO_USER_PASSWORD`. `.env` is git-ignored (`git check-ignore`). `CORS_ORIGINS` and `PORT` were left at their defaults.
+  - **Credit rule (business decision by the operator, 2026-11-20):** "Outstanding + quote total". A warning is raised when the customer's outstanding issued-invoice balance (the Phase 1 `outstanding` figure) plus the booking's value exceeds the credit limit. The value is the quotation total; a standalone booking requires an estimated value, which is recorded in `CreditCheck`. No limit means no check.
+- **Commands that changed state:**
+  - `npm ci` in `Backend/backend` → exit 0; `npm ls` reports no missing packages. npm noted that the install scripts of `esbuild` and `workerd` are not covered by `allowScripts`; not acted on. No lockfile change.
+  - `.env` append (above).
+  - `npm run build` (writes `dist/`).
+  - One smoke start of `node dist/main.js` on port 3199, stopped by the port's owning process (PID 12484). Output went to `%TEMP%\fm-smoke.out` and `.err`, outside the repository.
+- **Baseline before changes:** `tsc` pass; lint pass; `npm test` → 7 files, 70 tests pass (matches the recorded Phase 1 count).
+- **Implemented (backend, approved Phase 2 scope):**
+  - `GET /api/charge-types`: any signed-in user; active charge types only.
+  - `GET/POST /api/quotations`, `GET/PATCH /api/quotations/:reference`, `POST /api/quotations/:reference/status`:
+    - lines saved in one transaction;
+    - totals calculated in SQL (`round(qty × price, 2)`, then `round(net × rate / 100, 2)`, half away from zero like the frontend's `lineAmounts`);
+    - editable only while `draft` or `sent` (approved plan), never once expired or booked;
+    - status flow `draft → sent → accepted | declined`, plus `accepted → declined` while unbooked, as in the frontend's `quotationTransitions`;
+    - `expired` is derived from `validUntil` on the Nairobi calendar and never stored;
+    - duplicate by sending `duplicatedFrom`;
+    - `QT-…` reference from the configured format inside the creating transaction;
+    - concurrent changes serialized with `SELECT … FOR UPDATE`.
+  - `POST /api/quotations/:reference/convert`: accepted quotations only, at most one booking (409 otherwise). Copies customer, agent, mode, direction, route and cargo; optional carrier, carrier booking number and planned dates; `BKG-…` reference.
+  - `GET/POST /api/bookings`, `GET /api/bookings/:reference`, `POST …/confirm` (pending only), `POST …/cancel` (pending or confirmed, reason required). No booking edit endpoint: the approved plan lists none.
+  - **Credit check at booking** (`src/credit/credit.service.ts`):
+    - locks the customer row;
+    - 409 with the figures in `details` when over the limit and no decision was sent;
+    - `proceed` needs `credit.override` (403 otherwise);
+    - `blocked` records the decision and returns 409 after the commit;
+    - every decision writes a `CreditCheck` row and an `AuditLog` entry.
+  - Archived customers are refused for new quotations, bookings, conversions and moving a quotation to that customer. Party roles are checked (customer, agent, carrier).
+  - Permissions use only the existing seeded codes: `quotations.view` and `quotations.manage` (described in the seed as covering bookings), `credit.override`, and `parties.billing.view` (credit decisions are shown on bookings only to its holders). No permission or schema change; no migration.
+  - Every create, edit, status change, conversion, confirmation, cancellation and credit decision is audited.
+- **Files created:**
+  - `src/quotations/` (`quotation-rules.ts` + spec, `quotations.dto.ts`, `.service.ts`, `.controller.ts`, `.module.ts`);
+  - `src/bookings/` (`booking-rules.ts` + spec, `bookings.dto.ts`, `.service.ts`, `.controller.ts`, `.module.ts`);
+  - `src/credit/` (`credit.service.ts`, `credit.module.ts`);
+  - `src/charge-types/` (controller, module);
+  - `src/common/text-fields.ts`, `src/common/decimal-fields.ts` + spec;
+  - `src/parties/party-checks.ts`;
+  - `test/quotations.e2e-spec.ts`.
+- **Files edited:**
+  - `src/app.module.ts`: new modules registered.
+  - `src/parties/parties.dto.ts`: `trim`, `blankToNull`, `OptionalText` and `RequiredText` moved unchanged to `src/common/text-fields.ts` and imported back. No behaviour change; the existing unit tests pass.
+- **Checks run after the changes:**
+  - `tsc` pass; `npm run lint` pass.
+  - `npm test` → 10 files, **104 tests pass**.
+  - Prettier `--check --end-of-line auto`: only the three files flagged before this session (`src/prisma/contract.d.ts`, `db.ts`, `prisma.module.ts`), left untouched. New files were formatted with `prettier --write` on those files only.
+  - `npm run build` pass.
+  - Smoke start: all modules load; `/health` → 200; `/api/quotations`, `/api/bookings`, `/api/charge-types` and `POST /api/quotations/QT-1/convert` without a token → 401.
+- **Not run:**
+  - `npm run test:e2e` (needs the `*_test` database, not approved). `test/quotations.e2e-spec.ts` is written and covers: permissions per role; totals and rounding; validation; archived customers; editing; the status flow; expiry; duplication; concurrent references; single and concurrent conversion; credit warning, stop, proceed and 403; the estimated value; confirm and cancel; hidden credit decisions.
+  - Browser checks.
+- **Not done yet:**
+  - Frontend: quotation pages to live data, and the minimal booking list and detail.
+  - Fictional quotations in the demo seed.
+  - `api-contracts.md` and the other Phase 2 documentation.
+- **Observation for the owner (not changed):** in the seeded matrix, only admin holds both `quotations.manage` and `credit.override`. Finance and management can override but cannot create bookings, and sales can create but not override. Proceeding past a limit therefore needs an admin, unless the permission data is changed.
+- Database/schema changes: none · Dependency changes: none (lockfile install only).
+- Commit: not committed · Pushed: no.
+
+### LOG-20261120-1412-phase2-done — Phase 2 end-to-end and browser verified; databases set up; frontend live; documentation updated (not committed)
+- Time: 2026-11-20, from about 13:45 to 14:11:35 +03:00 (Africa/Nairobi) — source: PowerShell `Get-Date` (end-to-end run started 13:50:10; entry written 14:11:35).
+- Contributor/session: same session; operator not confirmed / Claude Code (Opus 5.5).
+- **Approvals received (question dialog, about 13:45):**
+  1. "Yes, create test DB": `npm run test:e2e` may create, migrate and empty the `*_test` database.
+  2. "Build it, migrate + seed dev DB (Recommended)": implement the Phase 2 frontend; migrate and seed the development database; run `next typegen` and the build; check the pages in headless Chrome.
+- **Database commands that changed state (operator-approved):**
+  - `npm run test:e2e` created and migrated the `*_test` database (it refuses any other name) and emptied it between files.
+  - Read-only check of the development database first: 1 table (`User`), 0 rows.
+  - `npx prisma db migrate --advance-ref db` → "Applied 2 migration(s) (257 operation(s))". `npx prisma db verify` → "Database marker and schema match contract".
+  - `npm run db:seed` → roles, 62 grants, 14 charge types, 1 retention policy, 7 reference formats, admin created. `npm run db:seed:demo` → 12 parties, 12 contacts, 4 users.
+  - The browser checks then created fictional records in the development database: about 9 quotations, 6 bookings and 3 customers named "Browser Credit Ltd …" (each with a 100,000 credit limit), plus `CreditCheck` and audit rows. All fictional; nothing was reset.
+- **Side effect noticed and handled:** `--advance-ref db` rewrote `Backend/backend/migrations/app/refs/db.json` with identical content (marker `9e752599…`, as committed). Only the working copy's CRLF became LF. Restored with `git checkout -- …/refs/db.json`; no content change.
+- **Checks run (actual results):**
+  - `npm run test:e2e` → 6 files, **142 tests pass** (112 earlier + 30 new in `test/quotations.e2e-spec.ts`), 76 s, first run.
+  - Frontend: `npx next typegen` → generated. `tsc` → pass (the TS2344 errors from LOG-20261120-1309-phase2-prep-audit were stale route types). `npm run lint` → pass (one unused-variable warning fixed). `npm run build` → pass; the routes now include `/bookings` and `/bookings/[reference]`.
+  - Backend `npm run build` before starting the servers → pass.
+  - Headless Chrome, using a scratchpad script that drives Chrome's DevTools protocol (`browser-check.mjs`, outside the repository):
+    - Run 1: 13/14. The failing check matched hint text, not a button; the hint is now hidden from users who cannot duplicate, and the check was tightened.
+    - Run 2: 13/14. A test-setup fault: the reused Chrome profile kept a session cookie.
+    - Runs 3 and 4 (the last on the final build): **14/14 pass**, no console errors or exceptions, no errors in the server logs.
+    - The checks: signed-out redirect; the live list; create through the form; client validation; edit; record sent and accepted; convert and confirm; the bookings list; the sales credit warning (no proceed button, reason required, stop recorded); an admin proceeding with the decision shown on the booking; finance view-only; the demo-reference fallback; an unknown booking giving not found; no sideways scrolling at 390 px on 5 pages.
+  - Screenshots in the scratchpad `shots/`, reviewed by eye. Two fixes followed: the outdated sidebar footer text, and booking references wrapping on phones.
+- **Processes:**
+  - Backend `node dist/main.js` (port 3001) and frontend `next start -p 3000` were started for the browser checks; the frontend was restarted twice after rebuilds.
+  - All were stopped by the ports' owning processes (last: 3000 → 6768, 3001 → 4772).
+  - Logs in the scratchpad (`backend.out/.err`, `frontend.out/.err`).
+- **Frontend files:**
+  - New: `lib/live-quotations.ts`, `lib/api/quotation-options.ts`, `components/quotations/live-quotation-form.tsx`, `live-quotation-detail.tsx`, `live-quotation-actions.tsx`, `live-lists.tsx`, `booking-detail.tsx`, `app/bookings/page.tsx`, `app/bookings/[reference]/page.tsx`.
+  - Edited:
+    - `app/quotations/page.tsx`, `[reference]/page.tsx`, `[reference]/edit/page.tsx` and `new/page.tsx`: live data; a reference the backend does not know falls back to the demo record.
+    - `components/layout/nav-items.ts` and `sidebar.tsx`: `/bookings` highlights "Quotations and Bookings"; footer text updated.
+    - `lib/customers.ts`: `isLivePage` includes `/quotations` and `/bookings`.
+  - Demo quotation components are unchanged.
+- **Documentation:**
+  - `Frontend/frontend/docs/api-contracts.md`: new "Implemented (Phase 2)" section; the old proposal marked superseded; the data-access table updated.
+  - `docs/backend-implementation-plan.md`: Phase 2 "As built" notes; a dated update of the stale status line.
+  - `docs/IMPLEMENTATION_ROADMAP.md`: Phase 2 status.
+  - This file: §4, §5, §11 and §14.
+- **Correction:** the label `LOG-20261120-1415-phase2-done` had been written in advance into two documents. The actual time is 14:11, so it was renamed to `…-1412-…` with `sed`.
+- **Not done / open:**
+  - No commit, branch or PR (needs approval).
+  - Fictional quotations not added to the demo seed.
+  - No page for standalone bookings (the API exists).
+  - The demo-fallback quotation pages show the "Live data" badge in the top bar, alongside their own "Demonstration data" banner.
+  - The repository owner should review the 2026-11-20 credit rule and the seeded permission matrix (only admin can both book and override).
+  - Phase 3 not started.
+- Database/schema changes: none to the schema or migrations. Development and test databases written as above.
+- Dependency changes: none.
+- Commit: **not committed** · Pushed: **no**.
+- Working-tree status after: on `main` at `cbad567` (= `origin/main`).
+  - Modified: 13 tracked files (backend `app.module.ts`, `parties.dto.ts`; frontend quotation pages, nav, sidebar, `customers.ts`, `api-contracts.md`; `docs/IMPLEMENTATION_ROADMAP.md`, `docs/backend-implementation-plan.md`; `CLAUDE.md`).
+  - Untracked: the new Phase 2 files and `docs/BACKEND_IMPLEMENTATION_ROADMAP.md`.
+  - Nothing staged.
+
+### LOG-20261120-1417-phase2-commit — Phase 2 committed on `feature/quotations-phase2` and pushed
+- Time: 2026-11-20 14:17:01 +03:00 (Africa/Nairobi) — source: PowerShell `Get-Date`.
+- Contributor/session: same session; operator not confirmed / Claude Code (Opus 5.5).
+- **Instruction received:** "yes, create the branch, commit and push". This authorizes the branch, the commit and the push. **A PR was not mentioned, so none is opened.**
+- **Starting state:** after `git fetch origin`, `main` = `origin/main` = `cbad567` (0 ahead, 0 behind). `git switch -c feature/quotations-phase2` from `cbad567`.
+- **Commit content:**
+  - All Phase 2 changes listed in LOG-20261120-1343-phase2-backend and LOG-20261120-1412-phase2-done.
+  - This session's documentation: `CLAUDE.md` entries LOG-20261120-1246 to this one; `docs/IMPLEMENTATION_ROADMAP.md`; `docs/backend-implementation-plan.md`; `Frontend/frontend/docs/api-contracts.md`.
+  - `docs/BACKEND_IMPLEMENTATION_ROADMAP.md`, the Phases 0–18 proposal, **not approved**; it is committed because `CLAUDE.md` links to it.
+  - Not included: `.env` (git-ignored), `dist/`, `.next/`, scratchpad files.
+- Then `git push -u origin feature/quotations-phase2` (no force). A commit cannot record its own hash; the push result is recorded in the follow-up entry below.
+
+### LOG-20261120-1420-phase2-pushed — Push verified (follow-up to LOG-20261120-1417-phase2-commit)
+- Time: 2026-11-20, about 14:20 +03:00 (Africa/Nairobi). Exact time unavailable; written after the 14:17:01 entry and the push.
+- Contributor/session: same session; operator not confirmed / Claude Code (Opus 5.5).
+- **Failed attempt:** the first `git commit -F -` with a PowerShell here-string failed. PowerShell split the message into pathspecs ("did not match any file(s)"), so nothing was committed. The chained `git push -u` still ran and created `origin/feature/quotations-phase2` at `cbad567` (identical to `main`, no Phase 2 changes). Nothing else was affected.
+- **Retry:** `git commit -F <scratchpad commit-msg.txt>` from Git Bash → **`ec5c760`** (`ec5c7601a82569b4c8a23a4f937a3fd31c0082fe`), parent `cbad567`, 44 files, 6,796 insertions, 70 deletions. Author: this clone's Git identity (Sean Macharia).
+- **Push:** `git push origin feature/quotations-phase2` → `cbad567..ec5c760`, a fast-forward with no force. Verified: `git ls-remote origin refs/heads/feature/quotations-phase2` = `git rev-parse HEAD` = `ec5c760…`. Working tree clean afterwards.
+- This entry is committed and pushed as a small follow-up commit on the same branch; see `git log -1 feature/quotations-phase2`.
+- **Open:**
+  - No PR opened. GitHub offers `https://github.com/karechel/freight-management/pull/new/feature/quotations-phase2`; opening it needs the operator's approval.
+  - The repository owner's review of the credit rule and the permission matrix.
+  - Fictional quotations in the demo seed.
+  - `CLAUDE.md` is near the 100,000-character archive threshold (§15 rule 7).
+  - Phase 3 not started.
+
+### LOG-20261120-1425-phase2-reconcile — Repository verified; Phase 2 branch re-validated; CLAUDE.md reconciled; history archived
+- Time: 2026-11-20, from 14:22:16 (start) to 14:27:38 +03:00 (this entry written) (Africa/Nairobi) — source: PowerShell `Get-Date`.
+- Contributor/session: same session; operator not confirmed / Claude Code (Opus 5.5).
+- **Instruction received:** pasted brief "Phase 2 Documentation Reconciliation and Pull Request":
+  - Verify the repository.
+  - Reconcile §5, §11, §12, §14 and the phase status (§14 still said Phase 2 was uncommitted).
+  - Re-validate the branch.
+  - Open the PR with a given title and contents.
+  - Never merge, delete the branch, start Phase 3, change rules or permissions, or rewrite history.
+- **Repository verification (read-only):**
+  - `origin` = `https://github.com/karechel/freight-management.git`; on branch `feature/quotations-phase2`; working tree clean.
+  - `git fetch origin --prune`: local `feature/quotations-phase2` = `origin/feature/quotations-phase2` = `ab318bb`.
+  - `ec5c7601…` is an ancestor of the branch (`git merge-base --is-ancestor` exit 0).
+  - Against `origin/main` (`cbad567`): 0 behind, 2 ahead.
+  - No PR exists for the branch: the public GitHub API `GET /repos/karechel/freight-management/pulls?state=all&head=karechel:feature/quotations-phase2` returned 0, using a generic User-Agent and no credentials.
+  - `gh` is not installed: not on `PATH`, nor in the usual install folders.
+- **Validation re-run on the branch at `ab318bb` (results from this session):**
+  - Backend: `tsc` exit 0; lint exit 0; `npm test` → 10 files, 104 pass; `npm run build` pass; `prisma migration check` → "All checks passed"; `prisma db verify` → "Database marker and schema match contract"; `npm run test:e2e` → 6 files, **142 pass** (72 s; writes only the `*_test` database).
+  - Frontend: `next typegen`; `tsc` exit 0; lint exit 0; build pass (includes `/bookings` and `/bookings/[reference]`).
+  - Headless Chrome: the scratchpad `browser-check.mjs`, run against fresh production builds on ports 3000 and 3001 with a fresh profile → **14/14 pass**. It added a few more fictional records to the development database.
+  - Servers stopped by the ports' owning processes (3000 → 28944, 3001 → 6592).
+  - No failures.
+- **Documentation changes:**
+  - `CLAUDE.md`:
+    - §4 Phase 2 row (branch, awaiting PR review).
+    - §5 Phase 2 row (committed and pushed, awaiting review).
+    - §6 a dated update to the authorized-phases note.
+    - §11 the re-verification results.
+    - §12 new items 16–19: no demo-seed quotations; no standalone-booking page; inconsistent indicators on demo-fallback pages; owner review pending.
+    - **§14 rewritten** to the verified state.
+  - `docs/IMPLEMENTATION_ROADMAP.md` and `docs/backend-implementation-plan.md`: Phase 2 status changed from "not committed" to "committed on `feature/quotations-phase2`, awaiting PR review".
+  - No code, schema, permission or business-rule change.
+- **History archived (§15 rule 7):** `CLAUDE.md` had reached 103,094 characters.
+  - The five oldest §13 entries, LOG-20261116-1549-resume-sync to LOG-20261116-1658-session-close (15,487 characters), were moved verbatim and in order to the end of `docs/activity-log.md` Part C.
+  - The §13 summary was updated (pointer and a 2026-11-16 bullet). No archived or remaining entry was edited.
+- **Note on earlier entries:** entries up to LOG-20261120-1412-phase2-done describe Phase 2 as "not committed". That was true when they were written; LOG-20261120-1417 and -1420 record the commit and push. They are not edited.
+
+### LOG-20261120-1430-phase2-pr — Pull request: not created from this machine (`gh` missing); link and text prepared
+- Time: 2026-11-20, about 14:30 +03:00 (Africa/Nairobi). Exact time unavailable; written straight after LOG-20261120-1425-phase2-reconcile.
+- Contributor/session: same session; operator not confirmed / Claude Code (Opus 5.5).
+- **Outcome:** **no PR was created.**
+  - The GitHub CLI is not installed. Installing it would add software to the machine and is not authorized.
+  - Using the Git credential helper's stored token directly was deliberately not done: it would mean extracting a credential without permission.
+  - The PR must be opened in the browser by a contributor signed in to GitHub.
+- **PR details prepared:**
+  - Base `main`, head `feature/quotations-phase2`.
+  - Commits: `ec5c760` (Phase 2), `ab318bb` (push log), plus the commit that contains this entry.
+  - Title: "Phase 2: Quotations, Bookings and Credit Controls".
+  - Creation link: `https://github.com/karechel/freight-management/compare/main...feature/quotations-phase2?expand=1`.
+  - The description (scope, the credit rule as implemented, the override audit trail, archived-customer restrictions, frontend, tests, owner-review items, known gaps) is in the session scratchpad `pr-body.md` and was given to the operator in the session reply.
+- **Not done:** no merge, no branch deletion, Phase 3 not started.
+- **Commit:** this entry and LOG-20261120-1425-phase2-reconcile are committed together on `feature/quotations-phase2` and pushed. The hash and push are verified in the session reply (`git ls-remote origin refs/heads/feature/quotations-phase2`).
+
+### LOG-20261120-1436-phase2-audit — Read-only Phase 2 completion audit
+- Time: 2026-11-20, audit from 14:36:29 +03:00; this entry written 14:42:52 +03:00 (Africa/Nairobi) — source: PowerShell `Get-Date`.
+- Contributor/session: same session; operator not confirmed / Claude Code (Opus 5.5).
+- **Instructions received:**
+  1. Pasted brief: a read-only Phase 2 completion audit.
+     - No file edits, database changes, permission changes, migrations or Git mutations other than `git fetch`.
+     - No Phase 3.
+     - Report existing results separately from new checks.
+     - Wait for approval before implementing.
+  2. Then: "add this audit to the CLAUDE.md log first". This entry is the only change; it is **not committed**, since a commit was not requested.
+- **Git state (verified):**
+  - Branch `feature/quotations-phase2` at `071041a`, working tree clean.
+  - After `git fetch origin --prune`: identical to `origin/feature/quotations-phase2` (0/0).
+  - Against `origin/main` (`cbad567`, unchanged): 0 behind, 3 ahead (`ec5c760`, `ab318bb`, `071041a`).
+- **Pull request:** **none exists.** The public GitHub API, queried for PRs of `karechel:feature/quotations-phase2` with state `all`, returned 0. The PR was never opened, reviewed or merged.
+- **New checks run in this audit (safe, no database writes):**
+  - Backend: `tsc` exit 0; `npm run lint` exit 0; `npm test` → 10 files, 104 pass.
+  - Frontend: `tsc` exit 0; `npm run lint` exit 0.
+  - Working tree still clean afterwards.
+- **Not re-run (existing results from LOG-20261120-1425-phase2-reconcile):** 142 end-to-end tests (writes the test database), the builds (write `dist/` and `.next/`), 14/14 browser checks (writes to the development database).
+- **Read:** this file (§5, §11–§14 and the 2026-11-20 entries), `docs/IMPLEMENTATION_ROADMAP.md`, `src/seed/demo.ts`, `src/parties/parties.service.ts`, the Phase 2 backend services, the e2e spec (30 cases), and the frontend quotation and booking pages and components.
+- **Known gaps re-checked, all still present:**
+  1. No fictional quotations or bookings in `src/seed/demo.ts`. The approved plan's Phase 0 as-built note expected quotations to be seeded "in Phase 2", so this is a gap against the plan.
+  2. No standalone-booking page (`app/bookings/` holds only the list and `[reference]`). The approved frontend scope is only "a minimal booking list and detail", so this page is optional unless the owner wants it.
+  3. "Live data" badge together with the "Demonstration data" banner: `isLivePage` matches every `/quotations/…` path, including demo fallbacks.
+  4. The credit rule and the permission matrix still await the repository owner's approval.
+- **New findings (not fixed):**
+  1. **Bug:** `PATCH /api/quotations/:reference` on a `sent` quotation can move `issueDate` after `sentAt`. The update path never compares them, and no test covers it.
+  2. **Convert form:** it sends no carrier, carrier booking number or planned dates, although the API accepts them. With no booking edit endpoint, a converted booking can never get these details through the UI.
+  3. **Cancelled bookings:** after cancellation, the quotation still shows "Booked" (list and detail) and cannot be converted again (`Booking.quotationId` is unique).
+  4. **Phase 1 customer page:** `openQuotations` counts draft and sent quotations even when expired. The page still says quotations "move to the live system in later phases" and has no link to the customer's quotations; the API's `customerId` filter is unused by the UI.
+  5. **Concurrent edits:** quotations have no stale-update check (last save wins, as decided for customers).
+  6. **`on_hold` and `closed` customers** can still receive quotations and bookings.
+  7. **Archiving:** a customer with pending or confirmed bookings can be archived; the Phase 1 check considers shipments only.
+  8. **Reproducibility:**
+     - The browser checks exist only as a scratchpad script.
+     - The frontend has no test runner, and `lib/live-quotations.ts` is untested.
+     - Missing e2e cases: the issueDate/sentAt rule; switching to an archived customer and clearing the agent; an inactive charge type; list search and the agent filter; concurrent over-limit bookings for one customer; an unknown-booking 404; a standalone agent-role mismatch.
+  9. **Security notes (low):**
+     - `GET /api/charge-types` is open to any signed-in user, including future portal accounts.
+     - The 409 credit warning shows billing figures to any `quotations.manage` holder. Today that is only sales and admin, both of whom hold `parties.billing.view`, but it would become an exposure if the permissions change.
+- **Decisions needed from the repository owner:**
+  - the credit rule;
+  - the permission matrix;
+  - `on_hold` and `closed` customers;
+  - archiving with open bookings or quotations;
+  - what a cancelled booking means for its quotation (re-conversion would need a schema change);
+  - booking edits;
+  - whether the standalone-booking page belongs in Phase 2;
+  - stale-update handling for quotations;
+  - also pending: the four 2026-11-04 Phase 1 decisions and the accountant's tax-default review.
+- **Recommended order (awaiting the operator's approval):**
+  1. Fix the issueDate/sentAt bug, with a test.
+  2. Fixes needing no decision: the badge on demo-fallback pages; the cancelled-booking display; the Phase 1 open-quotation count, outdated text and customer link.
+  3. Carrier and planned dates in the convert form.
+  4. Fictional quotations and bookings in the demo seed, with counters.
+  5. Implement the owner's decisions.
+  6. The missing e2e cases, and optionally commit the browser-check script.
+  7. A full acceptance run and documentation update.
+  8. Open the PR, then the owner's review and merge.
+- **Conclusion:** Phase 2 is **not ready to be declared complete**. The PR does not exist; owner decisions are pending; there is one validation bug; the demo-seed quotations expected by the approved plan are missing.
+- **Not done (deliberately):** §12 and §14 not yet updated with the new findings (left for the approved fix session); no code, database, permission or Git changes; Phase 3 not started.
+- Database/schema changes: none · Dependency changes: none · Commit: **not committed** · Pushed: no.
+- Working-tree status after: `CLAUDE.md` modified (this entry only); branch `feature/quotations-phase2` at `071041a`.
+
+### LOG-20261120-1501-phase2-batch1 — Phase 2 remediation batch 1: seven fixes, tests, seed; not committed
+- Time: 2026-11-20, from 14:45:07 (start) to 15:03:09 +03:00 (this entry written) (Africa/Nairobi) — source: PowerShell `Get-Date`. The label uses 15:01, when the last check finished.
+- Contributor/session: same session; operator not confirmed / Claude Code (Opus 5.5).
+- **Instruction received:** pasted brief "TASK: Complete Phase 2 — First Remediation Batch":
+  - Fix the seven items from LOG-20261120-1436-phase2-audit that need no new business-rule or permission decision.
+  - Add tests; verify seed repeatability without destroying data; update the docs and this file.
+  - No credit-rule, permission, on-hold/closed or re-conversion changes; no booking edits; no schema change; no Phase 3; no commit or push.
+- **Starting state:** after `git fetch origin --prune`, branch `feature/quotations-phase2` = `origin/feature/quotations-phase2` = `071041a`; `origin/main` = `cbad567`. Uncommitted: `CLAUDE.md` (the LOG-20261120-1436 entry), kept.
+- **Implemented:**
+  1. **Issue date after sent date (bug):**
+     - New rule `issueAfterSentProblem` in `src/quotations/quotation-rules.ts`: a sent quotation's issue date cannot be after the Nairobi day it was sent.
+     - Applied in `QuotationsService.update` when the dates are valid.
+     - Tests: 4 unit tests (`quotation-rules.spec.ts`) and 1 end-to-end regression (`test/quotations.e2e-spec.ts`).
+  2. **"Live data" badge on demo fallback pages:**
+     - New `components/layout/page-source.tsx` (`DemoPageContext`, `DemoPageMarker`). `AppShell` shows "Demo data" while a marker is rendered.
+     - The marker is rendered by the three demo fallbacks: `app/quotations/[reference]/page.tsx`, `[reference]/edit/page.tsx`, `new/page.tsx`.
+     - Limitation: the server-rendered HTML says "Live data" until the page hydrates (the marker is set in an effect).
+  3. **Cancelled bookings:**
+     - `quotationDisplayStatus` in `lib/live-quotations.ts` shows "Booking cancelled" when the quotation's booking is cancelled. It is used by the list and the detail page.
+     - The detail page explains that the quotation cannot be converted again (one booking per quotation; no re-conversion policy invented).
+     - Frontend only.
+  4. **Open-quotation count:** `PartiesService.figures` counts as open only draft or sent quotations with `validUntil` on or after today (Nairobi).
+     - The Phase 1 figures e2e test now uses far-future validity, so it no longer starts failing after 2026-11-30.
+     - It adds two expired quotations: expected `{ open: 2, total: 5 }`.
+  5. **Customer page:**
+     - The outdated "Shipments and quotations move to the live system in later phases" is replaced.
+     - A "View quotations" link opens `/quotations?customerId=<id>`.
+     - `lib/live-quotations.ts` filters gain `customerId` (page and API queries, a hidden form field). `components/quotations/live-lists.tsx` shows "Showing quotations for … · Show all customers".
+  6. **Convert form** (`components/quotations/live-quotation-actions.tsx`):
+     - Optional carrier (live carriers loaded by `app/quotations/[reference]/page.tsx` only for accepted, unbooked quotations and `quotations.manage` holders), carrier booking number, planned departure and arrival.
+     - Uses the existing API fields. Client checks that arrival is not before departure, with errors clearing on change. The values are kept through the credit-warning retry.
+  7. **Demo seed:**
+     - New `src/seed/demo-quotations.ts` (`seedDemoQuotations`), called by `src/seed/seed-demo.ts` after `seedDemo`. It adds the 8 frontend demo quotations, with the same references, and 2 confirmed bookings (`BKG-2610-0001`, `BKG-2610-0002`).
+     - Fictional sent and decision times. Stored status `sent` for the demo "expired" record and `accepted` for "booked".
+     - Skips existing references; refuses `NODE_ENV=production`; moves counters forward with `GREATEST` for the configured period.
+     - Kept out of `seedDemo` because `test/references.e2e-spec.ts` expects `QT-2611-0001` after `seedDemo`.
+     - 2 new e2e tests in `test/seed.e2e-spec.ts` (added once; counter never moved back), plus the production refusal.
+- **Unchanged (as instructed):** the credit rule, permissions, rules for on-hold and closed customers, re-conversion, booking editing, the schema and migrations, and dependencies.
+- **Files:**
+  - Created: `Backend/backend/src/seed/demo-quotations.ts`, `Frontend/frontend/components/layout/page-source.tsx`.
+  - Edited (backend): `src/quotations/quotation-rules.ts`, `quotation-rules.spec.ts`, `quotations.service.ts`; `src/parties/parties.service.ts`; `src/seed/seed-demo.ts`; `test/quotations.e2e-spec.ts`, `test/parties.e2e-spec.ts`, `test/seed.e2e-spec.ts`.
+  - Edited (frontend): `components/layout/app-shell.tsx` (7 lines; a first attempt ran Prettier over the whole file, so it was restored with `git checkout -- …` and edited by hand); the three `app/quotations/…` pages; `components/customers/customer-detail-view.tsx`; `components/quotations/live-lists.tsx`, `live-quotation-actions.tsx`, `live-quotation-detail.tsx`; `lib/live-quotations.ts`.
+  - Docs: `Frontend/frontend/docs/api-contracts.md`, `docs/backend-implementation-plan.md`, `docs/IMPLEMENTATION_ROADMAP.md`, this file (§5, §11, §12 items 16–22, §14, §13), `docs/activity-log.md`.
+- **Checks run (actual results):**
+  - Backend: `tsc` exit 0; `npm run lint` exit 0; `npm test` → 10 files, 108 pass; `npm run test:e2e` → 6 files, 145 pass (81 s; writes only the `*_test` database); `npm run build` pass. Prettier `--check`: only the three files already flagged before this session.
+  - Seed repeatability, on the development database (adds rows, never deletes; a throwaway count script was run from the backend folder and removed):
+    - Before: 17 parties, 5 users, 15 quotations, 10 bookings, 10 credit checks; counters `booking:0=11`, `quotation:0=16`.
+    - `npm run db:seed:demo`, first run: `{ quotations: 8, bookings: 2 }`. Second run: `{ quotations: 0, bookings: 0 }`.
+    - After: 23 quotations, 12 bookings; everything else unchanged; counters `booking:0=11`, `quotation:0=58`.
+  - Frontend: `next typegen`; `tsc` exit 0; lint exit 0; build pass.
+  - Headless Chrome (scratchpad `browser-check.mjs`, extended with 4 new checks and with the old demo-link check rewritten, since seeded references are now live), against production builds on ports 3000 and 3001:
+    - Run 1: 18/18. Its screenshot showed the date-order error staying after a corrected date, so errors now clear on change and a check was added.
+    - Run 2 (final build): **18/18**, no server error lines.
+    - Screenshots reviewed by eye.
+  - Processes: servers stopped by the ports' owning processes (last: 3000 → 19408, 3001 → 22808).
+- **Failed attempts:**
+  1. Prettier reformatted the whole of `app-shell.tsx` (the frontend does not use Prettier); restored and edited by hand.
+  2. A shell `node -e` script failed on an apostrophe before running; nothing was written, and it was redone from scratchpad files `docs-batch1.cjs` and `claude-batch1.cjs`.
+  3. An earlier `node -e` edit of `test/parties.e2e-spec.ts` did not match (CRLF file) and was redone with exact edits.
+- **History archived (§15 rule 7):** this file had reached about 101,600 characters.
+  - Moved LOG-20261120-1246-backend-roadmap, LOG-20261120-1300-approved-plan-review and LOG-20261120-1309-phase2-prep-audit (3 entries, 11,924 characters) verbatim to the end of `docs/activity-log.md` Part C, after checking them against `git show HEAD:CLAUDE.md`.
+  - Updated the §13 summary (pointer and a "2026-11-20 (morning)" bullet). The file is now about 90,000 characters before this entry.
+- **Remaining decisions (repository owner):** the credit rule; the permission matrix; on-hold and closed customers; archiving with open bookings or quotations; re-converting quotations whose booking was cancelled (schema); booking edits; whether the standalone-booking page belongs in Phase 2; stale-update handling for quotations; the four 2026-11-04 Phase 1 decisions; the accountant's tax-default review. Operator decision: whether to commit a browser-check tool.
+- Database/schema changes: none to the schema or migrations. The development database gained the seeded rows above and the browser checks' fictional records; the test database was rewritten by the e2e run.
+- Dependency changes: none.
+- Commit: **not committed** · Pushed: **no**.
+- Working-tree status after: on `feature/quotations-phase2` at `071041a`, with the files above modified or created and nothing staged.
+
+### LOG-20261120-1514-credit-approval — Credit-approval step: Sales book over the limit, Finance or Management approve (not committed)
+- Time: 2026-11-20, from 15:14:02 (start) to 15:27:19 +03:00 (this entry written) (Africa/Nairobi) — source: PowerShell `Get-Date`.
+- Contributor/session: same session; operator not confirmed / Claude Code (Opus 5.5).
+- **Instruction received** (sent twice): "Have Claude Code implement this permission adjustment, add tests for Sales creating a booking and Finance/Management approving it, and update the activity log and documentation. No Phase 3 work, schema changes, commits or pushes unless separately authorized."
+- **Interpretation:**
+  - "This permission adjustment" is not described in this session, `CLAUDE.md` or the docs.
+  - A question offering two readings ("approval step on the booking" or "grant `quotations.manage` to Finance and Management") was **declined**, and the instruction was repeated unchanged.
+  - The approval-step reading was implemented, because it matches "Sales creating a booking and Finance/Management approving it".
+  - Who decided it (repository owner or operator) was not stated. **The repository owner's approval is not confirmed.**
+- **Starting state:** branch `feature/quotations-phase2` = `origin/feature/quotations-phase2` = `071041a` (after `git fetch origin --prune`); 24 uncommitted paths from LOG-20261120-1436 and LOG-20261120-1501 kept.
+- **Behaviour implemented:**
+  - **Request:** over the credit limit, the warning now offers `request_approval` to anyone who can manage bookings.
+    - The booking is created `pending` and **awaiting credit approval**.
+    - No `CreditCheck` is written yet. The request, figures and reason go to `AuditLog` (`credit_approval_requested`).
+  - **Decision:** `POST /api/bookings/:reference/credit-approval` `{ decision: approve | reject, reason }`.
+    - Needs `credit.override` + `quotations.view`, **not** `quotations.manage` (this is the permission adjustment).
+    - `approve` writes a `proceed` CreditCheck: decider, time, reason, exposure recalculated now, the value as requested.
+    - `reject` writes `blocked` and cancels the booking ("Credit approval rejected: <reason>").
+    - Both audited (`credit_approved` / `credit_rejected`). The booking row is locked; a decision is final (409 afterwards).
+  - **Confirmation:** refused (409) while awaiting approval.
+  - **Views:** booking responses carry `creditApproval` (state, requester, time, reason; money figures only with `parties.billing.view`). `GET /api/bookings?creditApproval=awaiting` lists the waiting ones.
+  - **Unchanged:** the credit rule (outstanding + value against the limit); Admin and other override holders can still proceed directly; "stop" still records `blocked` without a booking.
+- **Also fixed:** a standalone booking's `estimatedValue` was passed to the credit check as typed (`"250000"`), unlike every other amount (`"250000.00"`). It is now normalized to two decimals. A new e2e test exposed it.
+- **Not changed:** schema and migrations, role permissions and seed data (no new permission codes), dependencies, Phase 3.
+- **Derived state, no schema change:** "awaiting" = a `credit_approval_requested` audit entry exists and the booking has no `CreditCheck` yet. A dedicated column would be cleaner, but it is a schema change and was not authorized.
+- **Files:**
+  - Backend: `src/credit/credit.service.ts` (`request_approval`, `RecordedOutcome`, reusable `currentFigures`); `src/bookings/booking-rules.ts` + spec (`creditApprovalState`, confirm block, 4 unit tests); `src/bookings/bookings.dto.ts` (`request_approval`, `CreditApprovalDto`, `creditApproval` filter); `src/bookings/bookings.service.ts` (request record, `decideCreditApproval`, `approvals` helper, list filter, view, `estimatedValue` normalization); `src/bookings/bookings.controller.ts` (new endpoint); `test/quotations.e2e-spec.ts` (7 e2e tests).
+  - Frontend: `lib/live-quotations.ts` (types, `creditApprovalMeta`, list filter); `components/quotations/live-quotation-actions.tsx` ("Book and request approval"); `components/quotations/booking-detail.tsx` (credit-approval card with Approve and Reject; no Confirm while awaiting; header badge); `components/quotations/live-lists.tsx` (badge; "Show only bookings awaiting credit approval"); `app/bookings/[reference]/page.tsx` (`canApprove`).
+  - Docs: `Frontend/frontend/docs/api-contracts.md`, `docs/backend-implementation-plan.md`, `docs/IMPLEMENTATION_ROADMAP.md`, this file (§5, §9 new row, §11, §12 item 19, §14), `docs/activity-log.md`.
+- **Tests added for the requested scenarios** (`test/quotations.e2e-spec.ts`, "credit approval: sales books, finance or management approve"):
+  1. Sales creates an over-limit booking with `request_approval` → pending and awaiting, figures and requester shown, no `CreditCheck`, request audited.
+  2. Confirmation refused until approved; approval refused for Sales (403), Operations (403) and signed-out callers (401).
+  3. **Finance approves** → `proceed` CreditCheck by Finance, audited; Sales then confirms; a second decision → 409.
+  4. **Management rejects** → `blocked` CreditCheck by Management; booking cancelled; quotation shows the cancelled booking; confirm → 409.
+  5. Reason required (400); a booking that never asked → 409; unknown booking → 404.
+  6. Standalone request with `estimatedValue`; the awaiting filter; Operations sees the state without figures.
+  7. Admin still proceeds directly, with no approval state.
+- **Checks run (actual results):**
+  - Backend: `tsc` exit 0; lint exit 0; `npm test` → 10 files, **112 pass**; `npm run test:e2e` → 6 files, **152 pass**. The first e2e run had 1 failure (the `estimatedValue` normalization above); it passed after the fix. `npm run build` pass. Prettier: only the three files flagged before.
+  - Frontend: `tsc` exit 0; lint exit 0; build pass.
+  - Headless Chrome (scratchpad `browser-check.mjs`, plus 3 approval checks) against production builds on the development database → **21/21**, no server error lines. Screenshot of the approver's view reviewed.
+  - Servers stopped (3000 → 24008, 3001 → 9408). The development database gained fictional records from the checks (an "Approval Browser Ltd …" customer, quotations, bookings, credit checks).
+- **Failed attempts:** one inline `node` heredoc failed on shell quoting before running; nothing was written. The scripts were then run from scratchpad files (`approval-svc.cjs`, `approval-ctl.cjs`, `approval-e2e.cjs`, `approval-fe-*.cjs`, `approval-docs.cjs`, `approval-claude.cjs`).
+- **History archived (§15 rule 7):** LOG-20261120-1315-phase2-start, LOG-20261120-1343-phase2-backend and LOG-20261120-1412-phase2-done were moved verbatim to `docs/activity-log.md` Part C, after checking them against `git show HEAD:CLAUDE.md`. The §13 summary was updated.
+- **Open:**
+  - The repository owner should confirm this approval design, the credit rule and the permission matrix.
+  - The other owner decisions in §14.
+  - Commit and push (not authorized); the PR.
+- Database/schema changes: none · Dependency changes: none · Commit: **not committed** · Pushed: **no**.
+- Working-tree status after: on `feature/quotations-phase2` at `071041a`; batch 1 and this work uncommitted; nothing staged.
