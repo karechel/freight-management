@@ -308,6 +308,12 @@ enum ReferenceResetPolicy {
   monthly = "monthly"
 }
 
+enum InvitationPurpose {
+  @@type("pg/text@1")
+  setup = "setup"
+  reset = "reset"
+}
+
 // ---------------------------------------------------------------------------
 // Access control and audit
 // ---------------------------------------------------------------------------
@@ -366,6 +372,27 @@ model RolePermission {
   @@index([permissionId])
 }
 
+// One-time links for a staff member to choose a password: the first one after an account is
+// created ("setup") or a replacement ("reset"). Only a SHA-256 hash of the random token is stored;
+// the token is shown once to the person who issued it. A link works once, until it expires, and
+// stops working when a newer link is issued for the same user.
+model UserInvitation {
+  id          Int               @id @default(autoincrement())
+  userId      Int
+  user        User              @relation("InvitationUser", fields: [userId], references: [id])
+  purpose     InvitationPurpose
+  tokenHash   String            @unique
+  expiresAt   Instant
+  usedAt      Instant?
+  revokedAt   Instant?
+  createdById Int?
+  createdBy   User?             @relation("InvitationIssuer", fields: [createdById], references: [id])
+  createdAt   Instant           @default(now())
+
+  @@index([userId])
+  @@check(expression: "\"expiresAt\" > \"createdAt\"", name: "user_invitation_expires_after_creation")
+}
+
 // Append-only history of important business changes (before/after values in `changes`).
 model AuditLog {
   id          Int     @id @default(autoincrement())
@@ -416,6 +443,9 @@ model Party {
   accountStatus    AccountStatus @default(active)
   notes            String?
   archivedAt       Instant?
+  // Agents, suppliers, carriers and transporters only: a deactivated partner cannot be chosen for
+  // new quotations, bookings or shipments; existing records and ongoing work are unaffected.
+  deactivatedAt    Instant?
   createdById      Int?
   createdBy        User?         @relation(fields: [createdById], references: [id])
   createdAt        Instant       @default(now())

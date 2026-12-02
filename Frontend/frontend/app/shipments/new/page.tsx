@@ -26,11 +26,15 @@ export default async function NewShipmentPage({ searchParams }: PageProps<'/ship
   const params = await searchParams;
   const bookingReference = typeof params.booking === 'string' ? params.booking.slice(0, 40) : undefined;
   const returnTo = `/shipments/new${bookingReference ? `?booking=${encodeURIComponent(bookingReference)}` : ''}`;
-  const [user, choices, booking] = await Promise.all([
+  const [user, booking] = await Promise.all([
     getCurrentUser(returnTo),
-    getShipmentFormChoices(returnTo),
     bookingReference ? serverGet<LiveBooking>(`bookings/${encodeURIComponent(bookingReference)}`, returnTo) : undefined,
   ]);
+  // The booking's carrier and agent stay on offer even if since deactivated: it is ongoing work.
+  const choices = await getShipmentFormChoices(
+    returnTo,
+    booking?.ok ? { carrier: booking.data.carrier, agent: booking.data.agent } : {},
+  );
   const back = booking?.ok
     ? { href: bookingHref(booking.data.reference), label: `Booking ${booking.data.reference}` }
     : { href: '/shipments', label: 'All shipments' };

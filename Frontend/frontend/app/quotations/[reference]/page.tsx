@@ -57,7 +57,7 @@ export default async function QuotationPage({ params }: PageProps<'/quotations/[
   const canManage = user.ok && user.data.permissions.includes(QUOTATIONS_MANAGE);
   // Carriers are offered on the convert form, shown only for accepted quotations not yet booked.
   const canConvert = canManage && quotation.data.status === 'accepted' && !quotation.data.booking;
-  const carriers = canConvert ? await serverGet<ListPage<PartyRef>>('parties?role=carrier&limit=200', returnTo) : undefined;
+  const carriers = canConvert ? await serverGet<ListPage<PartyRef>>('parties?role=carrier&deactivated=exclude&limit=200', returnTo) : undefined;
   return (
     <LiveQuotationDetail
       quotation={quotation.data}

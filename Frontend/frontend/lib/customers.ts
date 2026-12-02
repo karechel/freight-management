@@ -125,7 +125,12 @@ export const isLivePage = (pathname: string) =>
   // Phase 2. A demo quotation opened from a demo page also lands under /quotations; its page
   // shows its own "Demonstration data" banner.
   // Phase 3 adds /shipments; a demo reference there shows the demo record with a "Demo data" badge.
-  /^\/(quotations|bookings|shipments)(\/.*)?$/.test(pathname);
+  /^\/(quotations|bookings|shipments)(\/.*)?$/.test(pathname) ||
+  // Phase 4A: live partners (numeric ids; "a-001" style ids stay demo records), staff accounts
+  // and the account setup page.
+  /^\/agents(\/new|\/[1-9]\d{0,9}(\/edit)?)?\/?$/.test(pathname) ||
+  /^\/users(\/.*)?$/.test(pathname) ||
+  /^\/account\/setup\/?$/.test(pathname);
 
 export const customerLocation =(customer: Pick<Customer, 'city' | 'country'>) =>
   [customer.city, customer.country].filter(Boolean).join(', ');

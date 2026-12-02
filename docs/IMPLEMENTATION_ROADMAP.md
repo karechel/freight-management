@@ -134,7 +134,18 @@ Every phase, per the approved plan:
 - **Frontend:** shipment pages go live.
 - **Tests needed:** status and date rules, views, delay and ETA calculation, permissions, browser flows. **Done when:** not stated in the plan; to be agreed before the phase starts.
 
-### Phase 4 — Remaining modules · **Scope to be agreed**
+### Phase 4 — Remaining modules · **Split into parts; Phase 4A built (2026-12-02), awaiting PR**
+
+**Phase 4A — Staff accounts, agents and partners** · **Built and verified 2026-12-02 on `feature/users-partners-phase4a`; not merged.** Order and rules chosen by the repository owner on 2026-12-01 (`CLAUDE.md` §9):
+- **Staff accounts** (`/api/users`, live `/users` pages): admin and management manage staff; only an administrator gives or removes the admin role or changes an administrator's account; nobody changes their own roles or disables themselves; the last active administrator is protected. New staff choose their own password from a one-time link (random token, only its SHA-256 hash stored, single use, 24 hours, resendable; reset links work the same way). Statuses invited, active, disabled; scrypt password hashing (unchanged).
+- **Agents, suppliers, carriers, transporters** (`/api/parties`, live `/agents` pages): `partners.manage` for operations and admin; sales view only. Separate **deactivate** (allowed with ongoing work; blocks only new choices) and **archive** (refused while work or money is outstanding, naming the records; history kept). **Restore** of an archived partner: administrators only (`partners.restore`). Everything audited; nothing deleted.
+- **Schema:** one additive migration, `20261201T1433_add_user_invitations_and_partner_deactivation` (`UserInvitation` table, `Party.deactivatedAt`).
+- **Results:** 191 unit, 223 end-to-end, 62/62 browser checks (details in `CLAUDE.md` §11).
+- **Not covered:** disputes are not recorded in the system, so they cannot block archiving yet; links are copied by the issuer (no email sending).
+
+**Added to the finance scope (user, 2026-12-02): disputes.** A dispute can be marked on an invoice, a supplier expense or a shipment (cargo claims, customs queries), with a reason, status (open or resolved), who resolved it and when, all audited. Open disputes block archiving the customer or partner, listed in the refusal like other blockers (completes the 2026-12-01 archive rule). Needs a schema change.
+
+**Remaining candidates, scope and order still to be agreed:**
 - **Candidates in the plan:**
   - documents with private storage
   - customs

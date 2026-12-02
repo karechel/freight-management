@@ -1,73 +1,53 @@
 import type { Metadata } from 'next';
-import { PartyTable } from '@/components/parties/party-table';
-import { Card, CardHeader } from '@/components/ui/card';
+import { PartnerList } from '@/components/partners/partner-list';
+import { ButtonLink } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
 import { PageHeader } from '@/components/ui/page-header';
-import { DataSourceNotice, EmptyState, PendingNotice } from '@/components/ui/states';
-import { getParties } from '@/lib/data';
-import { routeLabel } from '@/lib/labels';
-import type { PartyType } from '@/lib/types';
+import { ErrorState, PendingNotice } from '@/components/ui/states';
+import { getCurrentUser, serverGet } from '@/lib/api/server';
+import {
+  parsePartnerFilters,
+  partnerApiQuery,
+  partnerPageQuery,
+  PARTNERS_MANAGE,
+  type PartnerPage,
+} from '@/lib/partners';
 
 export const metadata: Metadata = { title: 'Agents & partners' };
 
-const sections: { type: PartyType; title: string; description: string }[] = [
-  { type: 'agent', title: 'Freight agents', description: 'Overseas and regional partner agents' },
-  { type: 'supplier', title: 'Carriers and suppliers', description: 'Shipping lines, airlines and service providers' },
-  { type: 'transporter', title: 'Transporters', description: 'Road haulage partners' },
-];
+export default async function AgentsPage({ searchParams }: PageProps<'/agents'>) {
+  const filters = parsePartnerFilters(await searchParams);
+  const returnTo = `/agents${partnerPageQuery(filters)}`;
+  const [user, page] = await Promise.all([
+    getCurrentUser(returnTo),
+    serverGet<PartnerPage>(`parties?${partnerApiQuery(filters)}`, returnTo),
+  ]);
+  const canManage = user.ok && user.data.permissions.includes(PARTNERS_MANAGE);
 
-export default async function AgentsPage() {
-  const parties = await getParties();
-  const agents = parties.data.filter((p) => p.type === 'agent');
-  const routes = agents.flatMap((a) => (a.routes ?? []).map((r) => ({ ...r, agent: a.name })));
   return (
     <>
       <PageHeader
         title="Agents & partners"
-        description="Freight agents, carriers and transporters we work with, and the lanes agents handle."
-      />
-      <DataSourceNotice source={parties.source}>
-        Contact emails use the reserved .example domain. Select a name for routes, related jobs and invoices.
-      </DataSourceNotice>
-      <div className="mb-6">
-        <PendingNotice title="Agent portal is planned">
-          Agents cannot sign in yet. The portal needs authentication and role-based access control on the backend first.
-        </PendingNotice>
-      </div>
-      <div className="flex flex-col gap-6">
-        {sections.map((section) => {
-          const rows = parties.data.filter((p) => p.type === section.type);
-          return (
-            <Card key={section.type}>
-              <CardHeader title={section.title} description={section.description} />
-              {rows.length ? (
-                <PartyTable parties={rows} type={section.type} />
-              ) : (
-                <EmptyState title={`No ${section.title.toLowerCase()} recorded`} />
-              )}
-            </Card>
-          );
-        })}
+        description="Freight agents, suppliers, carriers and transporters we work with."
+      >
+        {canManage && <ButtonLink href="/agents/new">New partner</ButtonLink>}
+      </PageHeader>
+      {page.ok ? (
+        <PartnerList page={page.data} filters={filters} />
+      ) : (
         <Card>
-          <CardHeader
-            title="Agent routes"
-            description="Derived from the demo jobs each agent handles. Not an agreement or a rate card."
+          <ErrorState
+            title={page.status === 403 ? 'You do not have access to partners' : 'Partners could not be loaded'}
+            description={page.status === 403 ? 'Ask an administrator if you need access.' : page.message}
           />
-          {routes.length ? (
-            <ul className="divide-y divide-slate-100">
-              {routes.map((r) => (
-                <li key={r.id} className="flex flex-wrap items-start justify-between gap-2 px-4 py-3 sm:px-5">
-                  <div>
-                    <p className="text-sm font-medium text-slate-900">{routeLabel(r)}</p>
-                    <p className="text-xs text-slate-500">{r.services}</p>
-                  </div>
-                  <p className="text-sm text-slate-700">{r.agent}</p>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <EmptyState title="No routes recorded" />
-          )}
         </Card>
+      )}
+      <div className="mt-6">
+        <PendingNotice title="Deactivated and archived partners">
+          A deactivated partner stays on its existing jobs but cannot be chosen for new quotations, bookings or
+          shipments. Archiving hides it from everyday lists and needs all its work and payments settled first. The agent
+          portal is planned; agents cannot sign in yet.
+        </PendingNotice>
       </div>
     </>
   );

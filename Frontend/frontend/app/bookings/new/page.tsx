@@ -30,7 +30,7 @@ export default async function NewBookingPage() {
   }
   const [options, carriers] = await Promise.all([
     getLiveQuotationFormOptions(returnTo),
-    serverGet<ListPage<PartyRef>>('parties?role=carrier&limit=200', returnTo),
+    serverGet<ListPage<PartyRef>>('parties?role=carrier&deactivated=exclude&limit=200', returnTo),
   ]);
   if (!options.ok || !carriers.ok) {
     return (

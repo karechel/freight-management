@@ -3,6 +3,7 @@
 import { DEMO_QUOTATION_TERMS } from '@/lib/data/demo-data';
 import type { ListPage, LiveFormOptions, PartyRef } from '@/lib/live-quotations';
 import { serverGet, type ServerResult } from './server';
+import { withChoice } from './shipment-options';
 
 /** The backend's largest page; enough for the form's dropdowns at this stage. */
 const LIMIT = 200;
@@ -15,10 +16,13 @@ const LIMIT = 200;
 export async function getLiveQuotationFormOptions(
   returnTo: string,
   keepCustomerId?: number,
+  /** The quotation's current agent, kept on offer even if since deactivated (Phase 4A). */
+  keepAgent?: PartyRef | null,
 ): Promise<ServerResult<LiveFormOptions>> {
   const [customers, agents] = await Promise.all([
     serverGet<ListPage<PartyRef & { accountStatus?: string }>>(`parties?role=customer&limit=${LIMIT}`, returnTo),
-    serverGet<ListPage<PartyRef>>(`parties?role=agent&limit=${LIMIT}`, returnTo),
+    // Deactivated agents cannot be chosen for new work (Phase 4A); archived ones are never listed.
+    serverGet<ListPage<PartyRef>>(`parties?role=agent&deactivated=exclude&limit=${LIMIT}`, returnTo),
   ]);
   if (!customers.ok) return customers;
   if (!agents.ok) return agents;
@@ -29,7 +33,7 @@ export async function getLiveQuotationFormOptions(
     data: {
       customers: offered.map(pick),
       blockedCustomers: customers.data.items.length - offered.length,
-      agents: agents.data.items.map(pick),
+      agents: withChoice(agents.data.items.map(pick), keepAgent, false),
       // A placeholder, not reviewed legal terms (as in the demo form).
       defaultTerms: DEMO_QUOTATION_TERMS,
     },

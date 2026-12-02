@@ -1,0 +1,287 @@
+[
+  {
+    "id": "table.UserInvitation",
+    "label": "Create table \"UserInvitation\"",
+    "summary": "Creates table \"UserInvitation\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "UserInvitation"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"UserInvitation\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"UserInvitation\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"UserInvitation\"",
+        "sql": "CREATE TABLE \"public\".\"UserInvitation\" (\n  \"createdAt\" timestamptz(3) DEFAULT (now()) NOT NULL,\n  \"createdById\" int4,\n  \"expiresAt\" timestamptz(3) NOT NULL,\n  \"id\" SERIAL NOT NULL,\n  \"purpose\" text NOT NULL,\n  \"revokedAt\" timestamptz(3),\n  \"tokenHash\" text NOT NULL,\n  \"usedAt\" timestamptz(3),\n  \"userId\" int4 NOT NULL,\n  PRIMARY KEY (\"id\"),\n  CONSTRAINT \"UserInvitation_purpose_check_fc4ff10c\" CHECK (\"purpose\" IN ('setup', 'reset')),\n  CONSTRAINT \"user_invitation_expires_after_creation_ba6ba4ee\" CHECK (\"expiresAt\" > \"createdAt\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"UserInvitation\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"UserInvitation\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.Party.deactivatedAt",
+    "label": "Add column \"deactivatedAt\" to \"Party\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "deactivatedAt",
+        "table": "Party"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"deactivatedAt\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Party",
+          "deactivatedAt"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"deactivatedAt\"",
+        "sql": "ALTER TABLE \"public\".\"Party\" ADD COLUMN \"deactivatedAt\" timestamptz(3)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"deactivatedAt\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Party",
+          "deactivatedAt"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "unique.UserInvitation.UserInvitation_tokenHash_key",
+    "label": "Add unique constraint on \"UserInvitation\" (tokenHash)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "UserInvitation_tokenHash_key",
+        "table": "UserInvitation"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"UserInvitation_tokenHash_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "UserInvitation_tokenHash_key",
+          "public",
+          "\"public\".\"UserInvitation\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"UserInvitation_tokenHash_key\"",
+        "sql": "ALTER TABLE \"public\".\"UserInvitation\" ADD CONSTRAINT \"UserInvitation_tokenHash_key\" UNIQUE (\"tokenHash\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"UserInvitation_tokenHash_key\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "UserInvitation_tokenHash_key",
+          "public",
+          "\"public\".\"UserInvitation\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.UserInvitation.UserInvitation_createdById_idx_8bf640ed",
+    "label": "Create index \"UserInvitation_createdById_idx_8bf640ed\" on \"UserInvitation\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "UserInvitation_createdById_idx_8bf640ed",
+        "table": "UserInvitation"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"UserInvitation_createdById_idx_8bf640ed\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"UserInvitation_createdById_idx_8bf640ed\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"UserInvitation_createdById_idx_8bf640ed\"",
+        "sql": "CREATE INDEX \"UserInvitation_createdById_idx_8bf640ed\" ON \"public\".\"UserInvitation\" (\"createdById\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"UserInvitation_createdById_idx_8bf640ed\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"UserInvitation_createdById_idx_8bf640ed\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.UserInvitation.UserInvitation_userId_idx_a489d58a",
+    "label": "Create index \"UserInvitation_userId_idx_a489d58a\" on \"UserInvitation\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "UserInvitation_userId_idx_a489d58a",
+        "table": "UserInvitation"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"UserInvitation_userId_idx_a489d58a\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"UserInvitation_userId_idx_a489d58a\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"UserInvitation_userId_idx_a489d58a\"",
+        "sql": "CREATE INDEX \"UserInvitation_userId_idx_a489d58a\" ON \"public\".\"UserInvitation\" (\"userId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"UserInvitation_userId_idx_a489d58a\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"UserInvitation_userId_idx_a489d58a\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.UserInvitation.UserInvitation_userId_fkey",
+    "label": "Add foreign key \"UserInvitation_userId_fkey\" on \"UserInvitation\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "UserInvitation_userId_fkey",
+        "table": "UserInvitation"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"UserInvitation_userId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "UserInvitation_userId_fkey",
+          "public",
+          "\"public\".\"UserInvitation\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"UserInvitation_userId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"UserInvitation\"\nADD CONSTRAINT \"UserInvitation_userId_fkey\"\nFOREIGN KEY (\"userId\")\nREFERENCES \"public\".\"User\" (\"id\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"UserInvitation_userId_fkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "UserInvitation_userId_fkey",
+          "public",
+          "\"public\".\"UserInvitation\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.UserInvitation.UserInvitation_createdById_fkey",
+    "label": "Add foreign key \"UserInvitation_createdById_fkey\" on \"UserInvitation\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "UserInvitation_createdById_fkey",
+        "table": "UserInvitation"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"UserInvitation_createdById_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "UserInvitation_createdById_fkey",
+          "public",
+          "\"public\".\"UserInvitation\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"UserInvitation_createdById_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"UserInvitation\"\nADD CONSTRAINT \"UserInvitation_createdById_fkey\"\nFOREIGN KEY (\"createdById\")\nREFERENCES \"public\".\"User\" (\"id\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"UserInvitation_createdById_fkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "UserInvitation_createdById_fkey",
+          "public",
+          "\"public\".\"UserInvitation\""
+        ]
+      }
+    ]
+  }
+]

@@ -1,6 +1,6 @@
 # Database design — freight management
 
-Status: **implemented** in `Backend/backend/src/prisma/contract.prisma` and the migration `Backend/backend/migrations/app/20261026T1926_freight_core_schema/` (branch `feature/database-schema`). Approved by the repository owner on 2026-10-26. Applied to the repository owner's local database only. `20261103T1857_add_reference_format` added the `ReferenceFormat` table on 2026-11-03 (backend Phase 0). Only sign-in and reference formats have API endpoints so far; the business tables get theirs in later phases. Reference data is seeded by `npm run db:seed` (§8).
+Status: **implemented** in `Backend/backend/src/prisma/contract.prisma` and the migration `Backend/backend/migrations/app/20261026T1926_freight_core_schema/` (branch `feature/database-schema`). Approved by the repository owner on 2026-10-26. Applied to the repository owner's local database only. `20261103T1857_add_reference_format` added the `ReferenceFormat` table on 2026-11-03 (backend Phase 0). `20261201T1433_add_user_invitations_and_partner_deactivation` (Phase 4A, 2026-12-01, additive: the `UserInvitation` table and `Party.deactivatedAt`) was applied to the development database on the machine with Git identity PPSOne-02 and to its `*_test` database. Only sign-in and reference formats have API endpoints so far; the business tables get theirs in later phases. Reference data is seeded by `npm run db:seed` (§8).
 
 The activity log in the root `CLAUDE.md` (LOG-20261026-2215-database-schema) records how this was built and checked.
 
@@ -48,9 +48,10 @@ The activity log in the root `CLAUDE.md` (LOG-20261026-2215-database-schema) rec
 | Access | `User` | Staff (and later portal) accounts. `partyId` links a future portal user to a customer/agent. |
 | | `Role`, `UserRole` | Roles and user–role links (many-to-many). |
 | | `Permission`, `RolePermission` | Permission codes (e.g. `credit.override`) and role–permission links. |
+| | `UserInvitation` | One-time links for a staff member to set a password (`setup`) or replace it (`reset`). Only a SHA-256 hash of the token is stored (unique); expiry, used and revoked times; who issued it. Added 2026-12-01 (Phase 4A). |
 | | `AuditLog` | Append-only change history (`changes` is `jsonb`). |
 | | `RetentionPolicy` | Retention period per record category. |
-| Parties | `Party` | Customers, agents, suppliers, carriers, transporters. KRA PIN (unique when set), payment terms, credit limit, account status. |
+| Parties | `Party` | Customers, agents, suppliers, carriers, transporters. KRA PIN (unique when set), payment terms, credit limit, account status. `deactivatedAt` (2026-12-01, Phase 4A): a deactivated partner cannot be chosen for new work; `archivedAt` hides it once nothing is outstanding. |
 | | `PartyRole` | The roles a party holds (one company can be several). |
 | | `Contact` | People at a party. |
 | Shared | `ChargeType` | Catalogue of charges and costs (category, default tax, disbursement flag). |
@@ -136,6 +137,8 @@ Credit-limit override (`credit.override`): finance, management, admin.
 
 Customer account status (`parties.status.manage`): management, admin. Payment terms and credit limits (`parties.billing.manage`): finance, management, admin.
 
+Phase 4A (repository owner, 2026-12-01): staff accounts (`users.manage`): admin, management (granted to management once by the setup seed's `ADDED_GRANTS`, recorded in the audit log as `SetupGrant`, so a later removal stays removed); only an administrator gives or removes the admin role, which the service enforces. Agents, suppliers, carriers and transporters (`partners.manage`): operations, admin; restoring an archived partner (`partners.restore`): admin only.
+
 ## 7. Differences from the current frontend demo types (`Frontend/frontend/lib/types.ts`)
 
 The frontend has not been changed. The API layer will need to map these, or the frontend will need updating:
@@ -160,7 +163,7 @@ npx prisma db migrate --advance-ref db  # apply pending migrations (one transact
 npx prisma db verify                    # confirm
 ```
 
-A fresh, empty database runs all three packages: `20261026T1925_baseline` (the original `User` table), `20261026T1926_freight_core_schema` and `20261103T1857_add_reference_format`; the test database proved this path on 2026-11-03. A database already at an earlier contract runs only the later packages. A database created some other way, for example with `db update`, may report a marker mismatch. Check `db verify` before applying anything, and never reset a database you have not confirmed is disposable.
+A fresh, empty database runs all four packages: `20261026T1925_baseline` (the original `User` table), `20261026T1926_freight_core_schema`, `20261103T1857_add_reference_format` and (since 2026-12-01) `20261201T1433_add_user_invitations_and_partner_deactivation`; the test database proved this path on 2026-11-03. A database already migrated to `20261103T1857` runs only the new package (7 additive operations), as the development database did on 2026-12-01. A database already at an earlier contract runs only the later packages. A database created some other way, for example with `db update`, may report a marker mismatch. Check `db verify` before applying anything, and never reset a database you have not confirmed is disposable.
 
 **Changing the schema later:** edit `contract.prisma` → `npx prisma contract emit` → `npx prisma migration plan --name <snake_case_name>` → review it with `npx prisma migration show <dir>` and `npx prisma migration check` → `npx prisma db migrate --advance-ref db` → commit the contract, the generated `contract.json`/`contract.d.ts`, the new migration folders, the new snapshot and `migrations/app/refs/db.json` together. Never edit `contract.json`, `contract.d.ts`, `ops.json` or `migration.json` by hand. If `migration.ts` must be edited (for example to fill a `placeholder`), re-emit it with `node migrations/app/<dir>/migration.ts`. `db update` is only for throwaway experiments because it leaves no migration history.
 

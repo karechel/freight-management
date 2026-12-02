@@ -10,6 +10,7 @@ import { PrismaModule } from './prisma/prisma.module.js';
 import { QuotationsModule } from './quotations/quotations.module.js';
 import { ReferencesModule } from './references/references.module.js';
 import { ShipmentsModule } from './shipments/shipments.module.js';
+import { UsersModule } from './users/users.module.js';
 
 @Module({
   imports: [
@@ -22,6 +23,7 @@ import { ShipmentsModule } from './shipments/shipments.module.js';
     QuotationsModule,
     BookingsModule,
     ShipmentsModule,
+    UsersModule,
   ],
   controllers: [AppController],
   providers: [AppService],

@@ -1,11 +1,14 @@
 import { ConflictException } from '@nestjs/common';
 import { validationFailed } from '../common/validation-exception.js';
+import { db } from '../prisma/db.js';
 import type { Tx } from '../prisma/prisma.service.js';
 import type { PartyRole } from './parties.dto.js';
 import {
   NEW_WORK_BLOCK_MESSAGES,
   newWorkBlock,
+  partnerBlock,
   type NewWorkBlock,
+  type PartnerRole,
 } from './party-rules.js';
 
 /**
@@ -27,6 +30,57 @@ export async function requirePartyWithRole(
     throw validationFailed([
       { field, messages: [`Select an existing ${role}.`] },
     ]);
+  }
+  return party;
+}
+
+const PARTNER_LABEL: Record<PartnerRole, string> = {
+  agent: 'agent',
+  supplier: 'supplier',
+  carrier: 'carrier',
+  transporter: 'transporter',
+};
+
+/**
+ * Loads an agent, supplier, carrier or transporter being chosen for new work. Archived and
+ * deactivated partners are refused (Phase 4A, repository owner, 2026-12-01). The row is locked
+ * (FOR KEY SHARE) until the caller's transaction ends, so a concurrent archive, which locks it FOR
+ * UPDATE, either waits for this work and then sees it, or finishes first and is seen here.
+ * FOR KEY SHARE does not block ordinary edits of the partner's details.
+ * Callers check only partners newly chosen: links kept from existing work are never re-checked.
+ */
+export async function requireSelectablePartner(
+  tx: Tx,
+  id: number,
+  role: PartnerRole,
+  field: string,
+) {
+  await tx.query(
+    db.raw.sql`SELECT id FROM "Party" WHERE id = ${id}::int FOR KEY SHARE`
+      .returnsRow({ id: 'pg/int4@1' })
+      .build(),
+  );
+  const party = await requirePartyWithRole(tx, id, role, field);
+  const block = partnerBlock(party);
+  if (block !== null) {
+    const label = PARTNER_LABEL[role];
+    const message =
+      block === 'archived'
+        ? `${party.name} is archived, so it cannot be chosen for new work. Choose another ${label}, or ask an administrator to restore it.`
+        : `${party.name} is deactivated, so it cannot be chosen for new work. Choose another ${label}, or reactivate it first.`;
+    throw new ConflictException({
+      message,
+      details: [
+        {
+          field,
+          messages: [
+            block === 'archived'
+              ? `This ${label} is archived.`
+              : `This ${label} is deactivated.`,
+          ],
+        },
+      ],
+    });
   }
   return party;
 }

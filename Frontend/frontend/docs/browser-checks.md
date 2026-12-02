@@ -33,7 +33,7 @@ Optional environment variables:
 | `CHROME_DEBUG_PORT` | `9333` | Another free port for DevTools |
 | `APP_URL` | `http://localhost:3000` | Frontend address |
 
-## What it covers (50 checks)
+## What it covers (62 checks)
 
 - The 22 Phase 2 checks first run on 2026-11-20: sign-in redirect; creating, validating, editing, sending, accepting and converting a quotation; confirming a booking; the credit-limit warning for Sales and the override for Admin; Finance's view-only access; demo and live badges; cancelled bookings; the customer's quotation link; carrier details on conversion; credit approval requested by Sales, approved by Finance and rejected by Management; the New booking page; the not-found page; no sideways scrolling at 390 px.
 - 4 checks for the repository owner's 2026-11-26 decisions: an on-hold customer's quotation explains the block, offers no conversion, and the customer is left out of the new quotation and booking forms; archiving is refused and names the open work; Admin changes a tax rate in Settings (and the original value is put back); other roles cannot see or change tax settings.
@@ -41,6 +41,10 @@ Optional environment variables:
 
 - 1 check added on 2026-11-26 (late evening, Phase 3 audit): the customer page's "View shipments" link opens that customer's shipments only. The delay check also records, shows and updates delay notes and severity.
 - 13 checks for the buyer demonstration (2026-11-26 evening), one connected workflow on the quotation and booking created at the start of the run: the Customers page opens a customer; the converted quotation is booked and its booking confirmed; Operations creates a shipment from that booking; edits its details; records a milestone (which sets the departure); records a delay that revises the ETA; records a documentation issue and an action taken; adds a container; moves it to in transit and arrived; checks the customs summary and history; the booking lists the shipment and refuses cancellation; delivery needs a delivery time and then succeeds; and the main pages load without errors and show the correct "Live data" or "Demo data" badge.
+
+- 12 checks for Phase 4A (2026-12-01): Operations creates a carrier on the New partner page (the type is required); a deactivated carrier keeps its booking but is not offered on the New booking page; archiving is refused and the refusal names the booking; only an administrator restores an archived partner; Sales views partners without actions; an administrator invites a staff member and gets a one-time link; the invited person sets a password from the link (the token leaves the address bar), is signed in, and the link then refuses reuse; Management manages staff but cannot tick the Administrator role or change an administrator's account, and Sales has no access; the partner and staff pages fit a 390 px screen; the last check's badge list now includes `/agents` and `/users`. Total: 62.
+
+The browser's profile is kept in the output folder, so use a new folder for each run (a reused one keeps the last run's sign-in and fails the first check).
 
 On 2026-11-26 the first Phase 3 run used the `*_test` database (emptied and seeded like a development database) so that the development database was not written to.
 

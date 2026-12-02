@@ -36,7 +36,10 @@ export default async function EditShipmentPage({ params }: PageProps<'/shipments
   }
   const back = { href: liveShipmentHref(reference), label: `Shipment ${reference}` };
   const canManage = user.ok && user.data.permissions.includes(SHIPMENTS_MANAGE);
-  const choices = shipment.ok && canManage ? await getShipmentFormChoices(returnTo) : undefined;
+  const choices =
+    shipment.ok && canManage
+      ? await getShipmentFormChoices(returnTo, { carrier: shipment.data.carrier, agent: shipment.data.agent })
+      : undefined;
   if (!shipment.ok || !canManage || !choices?.ok) {
     return (
       <>
