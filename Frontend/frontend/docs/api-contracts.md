@@ -57,6 +57,35 @@ Pages read these on the server with `lib/api/server.ts` and change them through 
 - `accountStatus` is `active`, `on_hold` or `closed`. Only management and admin can change it.
 - An archived party cannot be changed until it is restored. Parties are never deleted.
 
+**Phase 4A changes (2026-12-01, on `feature/users-partners-phase4a`):**
+- **Permissions by kind of party.** Creating, editing (details), archiving and changing contacts need `parties.manage` for a customer and `partners.manage` (operations, admin) for an agent, supplier, carrier or transporter; a party that is both needs both. The service checks this, so these routes no longer carry a fixed permission. Restoring a customer still needs `parties.manage`; restoring a partner needs `partners.restore` (admin only).
+- **Customer-only fields.** `paymentTermsDays`, `creditLimit` and `accountStatus` on a party without the `customer` role return 400 with `details` on those fields.
+- **`GET /api/parties`** also takes `role=partner` (any of agent, supplier, carrier, transporter) and `deactivated` (`exclude`, `only` or `include`; default `include`, so existing callers are unchanged). Forms that choose a partner for new work send `deactivated=exclude`.
+- **Party fields** gain `deactivatedAt`.
+- **`POST /api/parties/:id/deactivate`, `/reactivate`** (`partners.manage`): partners only (409 for a customer-only party); allowed with ongoing work; 409 if archived or already in that state. A deactivated or archived partner chosen for a new quotation, booking or shipment returns 409 naming the field (`agentId`, `carrierId`). Links kept from existing work (a booking's carrier on its shipment, an unchanged agent on an edited quotation) are not re-checked.
+- **Archiving** also returns 409 for unpaid issued invoices (`unpaidInvoices`, any party) and, for partners: `partnerShipments` (undelivered, as carrier or agent), `partnerBookings` (pending or confirmed), `partnerQuotations` (open, or accepted without a booking, as agent), `transportJobs` (planned or dispatched) and `unpaidExpenses` (supplier expenses not paid). Disputes are not recorded in the system yet, so they cannot be checked.
+
+## Implemented (Phase 4A: staff accounts and setup links, covered by the backend's end-to-end tests)
+
+All `/api/users` routes need `users.manage` (admin and management). Only an administrator gives or removes the `admin` role or changes an administrator's account (403); nobody changes their own roles or disables themselves (403); the last active administrator cannot be disabled or lose the role (409).
+
+| Method | Path | Request | Response |
+|---|---|---|---|
+| GET | `/api/users` | Query: `status` (`active`, `invited`, `disabled`) | `{ items, total }` |
+| GET | `/api/users/roles` | | `[{ code, name }]`: admin, management, finance, operations, sales |
+| GET | `/api/users/:id` | | The account. 404 if unknown |
+| POST | `/api/users` | `{ email, name, roles[] }` | 201: `{ user, invitation: { token, purpose: 'setup', expiresAt } }`. The account is `invited`. 409 with `details` on `email` if taken |
+| PATCH | `/api/users/:id` | Any of `email`, `name`, `roles[]` | The account |
+| POST | `/api/users/:id/invitation` | | `{ user, invitation }`: a new setup link for an invited account; earlier links stop working. 409 otherwise |
+| POST | `/api/users/:id/password-reset` | | `{ user, invitation }` with `purpose: 'reset'`, for an active account. 409 otherwise |
+| POST | `/api/users/:id/disable`, `/enable` | | The account. Disabling takes effect on the next request and cancels open links. Enabling returns to `active` with a password, otherwise `invited` |
+| GET | `/api/auth/links/:token` | Public | `{ email, name, purpose, expiresAt }`. 404 unknown, 409 used, replaced or wrong account state, 410 expired |
+| POST | `/api/auth/links/:token` | Public. `{ password }` (12–200 characters) | `{ email }`. Sets the password, makes the account `active`, uses up the link and cancels the others. Roles never change |
+
+**Account fields:** `id`, `email`, `name`, `status`, `roles[]`, `lastLoginAt`, `createdAt`, `updatedAt`, `pendingLink: { purpose, expiresAt } | null`, `lastLink: { purpose, createdAt, expired } | null`. Never the password hash or a token.
+
+**Links:** 32 random bytes (`crypto.randomBytes`, base64url, 43 characters), shown once in the response; only a SHA-256 hash is stored (`UserInvitation`). They expire after 24 hours. The frontend builds `/account/setup#<token>`; the token after `#` is never sent to a server by the browser.
+
 ## Implemented (Phase 2: quotations and bookings, covered by the backend's end-to-end tests)
 
 Pages read these on the server with `lib/api/server.ts` and change them through `lib/api/browser.ts`. Types: `lib/live-quotations.ts`.

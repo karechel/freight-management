@@ -28,8 +28,12 @@ import {
 import {
   archiveBlockers,
   containsPattern,
+  isPartnerRole,
   normalizeMoney,
+  requiredManagePermissions,
+  type ArchiveCheck,
   type OpenWork,
+  type PartnerOpenWork,
 } from './party-rules.js';
 
 export const PARTIES_VIEW = 'parties.view';
@@ -37,6 +41,24 @@ export const PARTIES_MANAGE = 'parties.manage';
 export const BILLING_VIEW = 'parties.billing.view';
 export const BILLING_MANAGE = 'parties.billing.manage';
 export const STATUS_MANAGE = 'parties.status.manage';
+/** Agents, suppliers, carriers and transporters (Phase 4A): operations and admin. */
+export const PARTNERS_MANAGE = 'partners.manage';
+/** Restoring an archived partner (Phase 4A): administrators only. */
+export const PARTNERS_RESTORE = 'partners.restore';
+
+const MANAGE_CODES = { customer: PARTIES_MANAGE, partner: PARTNERS_MANAGE };
+
+/** The refusal when a user lacks the permission for one of the party's kinds. */
+function manageRefusal(roles: readonly string[]): string {
+  const customer = roles.includes('customer');
+  const partner = roles.some(isPartnerRole);
+  if (customer && partner) {
+    return 'This record is both a customer and a partner. Changing it needs permission to manage customers and partners.';
+  }
+  return partner
+    ? 'Only operations staff and administrators can manage agents, suppliers, carriers and transporters.'
+    : 'You do not have permission to manage customers.';
+}
 
 const DETAIL_FIELDS = [
   'name',
@@ -110,6 +132,7 @@ function partyView(
     notes: party.notes,
     accountStatus: party.accountStatus,
     archivedAt: party.archivedAt,
+    deactivatedAt: party.deactivatedAt,
     createdAt: party.createdAt,
     updatedAt: party.updatedAt,
     roles,
@@ -167,9 +190,11 @@ export class PartiesService {
   ): Promise<Page<ReturnType<typeof partyView> & { primaryContact: unknown }>> {
     const { client } = this.prisma;
     // Raw parameters cannot be null, so an empty string means "no filter".
+    // "partner" matches any of agent, supplier, carrier and transporter.
     const role = query.role ?? '';
     const status = query.status ?? '';
     const archived = query.archived;
+    const deactivated = query.deactivated;
     const pattern = query.q ? containsPattern(query.q) : '';
 
     // One row always comes back, so the total is right even for a page past the end.
@@ -179,11 +204,17 @@ export class PartiesService {
         FROM "Party" p
         WHERE (${role}::text = '' OR EXISTS (
                 SELECT 1 FROM "PartyRole" r
-                WHERE r."partyId" = p.id AND r.role = ${role}::text))
+                WHERE r."partyId" = p.id
+                  AND (r.role = ${role}::text
+                    OR (${role}::text = 'partner'
+                      AND r.role IN ('agent', 'supplier', 'carrier', 'transporter')))))
           AND (${status}::text = '' OR p."accountStatus" = ${status}::text)
           AND (${archived}::text = 'include'
                 OR (${archived}::text = 'only' AND p."archivedAt" IS NOT NULL)
                 OR (${archived}::text = 'exclude' AND p."archivedAt" IS NULL))
+          AND (${deactivated}::text = 'include'
+                OR (${deactivated}::text = 'only' AND p."deactivatedAt" IS NOT NULL)
+                OR (${deactivated}::text = 'exclude' AND p."deactivatedAt" IS NULL))
           AND (${pattern}::text = ''
                 OR p.name ILIKE ${pattern}::text
                 OR p."legalName" ILIKE ${pattern}::text
@@ -261,6 +292,8 @@ export class PartiesService {
   }
 
   async create(dto: CreatePartyDto, user: Principal) {
+    this.assertCanManage(dto.roles, user);
+    this.assertCustomerOnlyFields(dto, dto.roles);
     this.assertBillingAllowed(dto, user);
     const id = await this.prisma.client.transaction(async (tx) => {
       const kraPin = dto.kraPin ?? null;
@@ -280,6 +313,7 @@ export class PartiesService {
         creditLimit: dto.creditLimit == null ? null : money(dto.creditLimit),
         accountStatus: dto.accountStatus ?? 'active',
         archivedAt: null,
+        deactivatedAt: null,
         createdById: user.id,
         createdAt: now,
         updatedAt: now,
@@ -311,18 +345,24 @@ export class PartiesService {
     const details = pick(dto, DETAIL_FIELDS);
     const billing = pick(dto, BILLING_FIELDS);
     if (
-      ![PARTIES_MANAGE, BILLING_MANAGE, STATUS_MANAGE].some((code) =>
-        user.permissions.includes(code),
+      ![PARTIES_MANAGE, PARTNERS_MANAGE, BILLING_MANAGE, STATUS_MANAGE].some(
+        (code) => user.permissions.includes(code),
       )
     ) {
       throw new ForbiddenException('You do not have permission to do this.');
     }
-    if (
-      Object.keys(details).length > 0 &&
-      !user.permissions.includes(PARTIES_MANAGE)
-    ) {
-      throw new ForbiddenException('You cannot change company details.');
+    const roles = await this.rolesOf(id);
+    if (Object.keys(details).length > 0) {
+      const needed = requiredManagePermissions(roles, MANAGE_CODES);
+      if (!needed.every((code) => user.permissions.includes(code))) {
+        throw new ForbiddenException(
+          roles.some(isPartnerRole)
+            ? manageRefusal(roles)
+            : 'You cannot change company details.',
+        );
+      }
     }
+    this.assertCustomerOnlyFields(dto, roles);
     this.assertBillingAllowed(dto, user);
 
     const { creditLimit, ...otherBilling } = billing;
@@ -366,10 +406,82 @@ export class PartiesService {
     return this.setArchived(id, user, false);
   }
 
-  private async setArchived(id: number, user: Principal, archive: boolean) {
+  /**
+   * Deactivation applies to agents, suppliers, carriers and transporters (Phase 4A, 2026-12-01).
+   * It is allowed with ongoing work: the partner simply cannot be chosen for new quotations,
+   * bookings or shipments. Existing records keep it. Reactivating reverses it.
+   */
+  deactivate(id: number, user: Principal) {
+    return this.setDeactivated(id, user, true);
+  }
+
+  reactivate(id: number, user: Principal) {
+    return this.setDeactivated(id, user, false);
+  }
+
+  private async setDeactivated(
+    id: number,
+    user: Principal,
+    deactivate: boolean,
+  ) {
+    const roles = await this.rolesOf(id);
+    if (roles.length > 0 && !roles.some(isPartnerRole)) {
+      throw new ConflictException(
+        'Only agents, suppliers, carriers and transporters can be deactivated. For a customer, change the account status instead.',
+      );
+    }
+    if (!user.permissions.includes(PARTNERS_MANAGE)) {
+      throw new ForbiddenException(manageRefusal(['agent']));
+    }
     await this.prisma.client.transaction(async (tx) => {
-      const party = await tx.orm.public.Party.first({ id });
-      if (!party) throw new NotFoundException('Record not found.');
+      const party = await this.lockParty(tx, id);
+      this.assertNotArchived(party);
+      if ((party.deactivatedAt !== null) === deactivate) {
+        throw new ConflictException(
+          deactivate
+            ? 'This record is already deactivated.'
+            : 'This record is not deactivated.',
+        );
+      }
+      const now = new Date();
+      await tx.orm.public.Party.where({ id }).update({
+        deactivatedAt: deactivate ? now : null,
+        updatedAt: now,
+      });
+      await this.audit.record(tx, {
+        actorUserId: user.id,
+        entityType: 'Party',
+        entityId: id,
+        action: deactivate ? 'deactivate' : 'reactivate',
+        summary: `${party.name} ${deactivate ? 'deactivated' : 'reactivated'}`,
+      });
+    });
+    return this.getOne(id, user);
+  }
+
+  private async setArchived(
+    id: number,
+    user: Principal,
+    archive: boolean,
+  ): Promise<Awaited<ReturnType<PartiesService['getOne']>>> {
+    const roles = await this.rolesOf(id);
+    // Archiving needs the manage permission for each kind of record the party is. Restoring a
+    // partner is for administrators only (Phase 4A); restoring a customer is unchanged.
+    const needed = requiredManagePermissions(roles, MANAGE_CODES);
+    if (!archive && roles.some(isPartnerRole)) {
+      needed.splice(needed.indexOf(PARTNERS_MANAGE), 1, PARTNERS_RESTORE);
+    }
+    if (!needed.every((code) => user.permissions.includes(code))) {
+      throw new ForbiddenException(
+        !archive && roles.some(isPartnerRole)
+          ? 'Only an administrator can restore an archived agent, supplier, carrier or transporter.'
+          : manageRefusal(roles),
+      );
+    }
+    await this.prisma.client.transaction(async (tx) => {
+      // Locked first, so new work choosing this partner (which locks it FOR KEY SHARE) either
+      // finishes before the checks below or sees the archive afterwards.
+      const party = await this.lockParty(tx, id);
       if ((party.archivedAt !== null) === archive) {
         throw new ConflictException(
           archive
@@ -378,7 +490,18 @@ export class PartiesService {
         );
       }
       if (archive) {
-        const blockers = archiveBlockers(await this.openWork(tx, id));
+        const check: ArchiveCheck = roles.includes('customer')
+          ? await this.openWork(tx, id)
+          : {
+              shipments: [],
+              bookings: [],
+              quotations: [],
+              acceptedQuotations: [],
+            };
+        const outstanding = await this.outstanding(tx, id);
+        check.unpaidInvoices = outstanding.unpaidInvoices;
+        if (roles.some(isPartnerRole)) Object.assign(check, outstanding);
+        const blockers = archiveBlockers(check);
         if (blockers) throw new ConflictException(blockers);
       }
       const now = new Date();
@@ -445,7 +568,145 @@ export class PartiesService {
     };
   }
 
+  /**
+   * Unpaid issued invoices (any party; in practice customers), and the partner work and money
+   * that block archiving an agent, supplier, carrier or transporter (Phase 4A, 2026-12-01).
+   * Balances use the same definition as the customer figures; open quotations use the Nairobi
+   * calendar, as everywhere else.
+   */
+  private async outstanding(
+    tx: Tx,
+    id: number,
+  ): Promise<PartnerOpenWork & { unpaidInvoices: string[] }> {
+    const { client } = this.prisma;
+    const [row] = await tx.query(
+      client.raw.sql`
+        SELECT
+          COALESCE((
+            SELECT json_agg(inv.number ORDER BY inv.number)::text
+            FROM "Invoice" inv
+            WHERE inv."customerId" = ${id}::int AND inv.status = 'issued'
+              AND inv.total
+                - (SELECT COALESCE(SUM(c.total), 0) FROM "CreditNote" c
+                    WHERE c."invoiceId" = inv.id AND c.status = 'issued')
+                - (SELECT COALESCE(SUM(pa.amount), 0) FROM "PaymentAllocation" pa
+                    JOIN "Payment" pay ON pay.id = pa."paymentId"
+                    WHERE pa."invoiceId" = inv.id
+                      AND pay.status NOT IN ('bounced', 'cancelled')) > 0
+          ), '[]') AS "unpaidInvoices",
+          COALESCE((
+            SELECT json_agg(s.reference ORDER BY s.reference)::text
+            FROM "Shipment" s
+            WHERE (s."carrierId" = ${id}::int OR s."agentId" = ${id}::int)
+              AND s.status <> 'delivered'
+          ), '[]') AS "partnerShipments",
+          COALESCE((
+            SELECT json_agg(b.reference ORDER BY b.reference)::text
+            FROM "Booking" b
+            WHERE (b."carrierId" = ${id}::int OR b."agentId" = ${id}::int)
+              AND b.status IN ('pending', 'confirmed')
+          ), '[]') AS "partnerBookings",
+          COALESCE((
+            SELECT json_agg(q.reference ORDER BY q.reference)::text
+            FROM "Quotation" q
+            WHERE q."agentId" = ${id}::int
+              AND ((q.status IN ('draft', 'sent')
+                    AND q."validUntil" >= (now() AT TIME ZONE 'Africa/Nairobi')::date)
+                OR (q.status = 'accepted'
+                    AND NOT EXISTS (SELECT 1 FROM "Booking" qb WHERE qb."quotationId" = q.id)))
+          ), '[]') AS "partnerQuotations",
+          COALESCE((
+            SELECT json_agg(
+              s.reference || ' (' || tj."pickupLocation" || ' to ' || tj."deliveryLocation" || ')'
+              ORDER BY s.reference, tj.id)::text
+            FROM "TransportJob" tj
+            JOIN "Shipment" s ON s.id = tj."shipmentId"
+            WHERE tj."transporterId" = ${id}::int
+              AND tj.status IN ('planned', 'dispatched')
+          ), '[]') AS "transportJobs",
+          COALESCE((
+            SELECT json_agg(
+              e.description || ' (KES ' || e.amount::text || ', ' || e."incurredOn"::text || ')'
+              ORDER BY e."incurredOn", e.id)::text
+            FROM "Expense" e
+            WHERE e."supplierId" = ${id}::int AND e.status <> 'paid'
+          ), '[]') AS "unpaidExpenses"
+      `
+        .returnsRow({
+          unpaidInvoices: 'pg/text@1',
+          partnerShipments: 'pg/text@1',
+          partnerBookings: 'pg/text@1',
+          partnerQuotations: 'pg/text@1',
+          transportJobs: 'pg/text@1',
+          unpaidExpenses: 'pg/text@1',
+        })
+        .build(),
+    );
+    const list = (text: string) => JSON.parse(text) as string[];
+    return {
+      unpaidInvoices: list(row.unpaidInvoices),
+      partnerShipments: list(row.partnerShipments),
+      partnerBookings: list(row.partnerBookings),
+      partnerQuotations: list(row.partnerQuotations),
+      transportJobs: list(row.transportJobs),
+      unpaidExpenses: list(row.unpaidExpenses),
+    };
+  }
+
+  /** Locks the party row FOR UPDATE until the transaction ends and returns it (404 if missing). */
+  private async lockParty(tx: Tx, id: number) {
+    const { client } = this.prisma;
+    await tx.query(
+      client.raw.sql`SELECT id FROM "Party" WHERE id = ${id}::int FOR UPDATE`
+        .returnsRow({ id: 'pg/int4@1' })
+        .build(),
+    );
+    const party = await tx.orm.public.Party.first({ id });
+    if (!party) throw new NotFoundException('Record not found.');
+    return party;
+  }
+
+  private async rolesOf(id: number): Promise<PartyRole[]> {
+    return (await this.rolesByParty([id])).get(id) ?? [];
+  }
+
+  /** Creating, editing and archiving need the manage permission for each kind the party is. */
+  private assertCanManage(roles: readonly string[], user: Principal): void {
+    const needed = requiredManagePermissions(roles, MANAGE_CODES);
+    if (!needed.every((code) => user.permissions.includes(code))) {
+      throw new ForbiddenException(manageRefusal(roles));
+    }
+  }
+
+  /** Payment terms, credit limit and account status belong to customers only (Phase 4A). */
+  private assertCustomerOnlyFields(
+    dto: {
+      paymentTermsDays?: number | null;
+      creditLimit?: string | null;
+      accountStatus?: PartyAccountStatus;
+    },
+    roles: readonly string[],
+  ): void {
+    if (roles.length === 0 || roles.includes('customer')) return;
+    const fields = (
+      ['paymentTermsDays', 'creditLimit', 'accountStatus'] as const
+    ).filter((field) => dto[field] !== undefined);
+    if (fields.length > 0) {
+      throw validationFailed(
+        fields.map((field) => ({
+          field,
+          messages: [
+            field === 'accountStatus'
+              ? 'Account status applies to customers only. Deactivate a partner instead.'
+              : 'Payment terms and credit limits apply to customers only.',
+          ],
+        })),
+      );
+    }
+  }
+
   async addContact(partyId: number, dto: CreateContactDto, user: Principal) {
+    this.assertCanManage(await this.rolesOf(partyId), user);
     return this.prisma.client.transaction(async (tx) => {
       await this.lockEditable(tx, partyId);
       const contacts = tx.orm.public.Contact;
@@ -482,6 +743,7 @@ export class PartiesService {
     dto: UpdateContactDto,
     user: Principal,
   ) {
+    this.assertCanManage(await this.rolesOf(partyId), user);
     return this.prisma.client.transaction(async (tx) => {
       await this.lockEditable(tx, partyId);
       const before = await this.requireContact(tx, partyId, contactId);
@@ -519,6 +781,7 @@ export class PartiesService {
   }
 
   async removeContact(partyId: number, contactId: number, user: Principal) {
+    this.assertCanManage(await this.rolesOf(partyId), user);
     await this.prisma.client.transaction(async (tx) => {
       await this.lockEditable(tx, partyId);
       const contact = await this.requireContact(tx, partyId, contactId);

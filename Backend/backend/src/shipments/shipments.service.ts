@@ -11,7 +11,10 @@ import {
   validationFailed,
   type FieldProblem,
 } from '../common/validation-exception.js';
-import { requirePartyWithRole } from '../parties/party-checks.js';
+import {
+  requirePartyWithRole,
+  requireSelectablePartner,
+} from '../parties/party-checks.js';
 import { containsPattern, newWorkBlock } from '../parties/party-rules.js';
 import { PrismaService, type Tx } from '../prisma/prisma.service.js';
 import { ReferencesService } from '../references/references.service.js';
@@ -132,6 +135,11 @@ export class ShipmentsService {
         etd: Date | null;
         eta: Date | null;
       };
+      // The booking's carrier and agent, when the shipment comes from a booking.
+      let inherited: {
+        carrierId: number | null;
+        agentId: number | null;
+      } | null = null;
 
       if (dto.bookingReference) {
         const [row] = await tx.query(
@@ -182,6 +190,7 @@ export class ShipmentsService {
             ],
           });
         }
+        inherited = { carrierId: booking.carrierId, agentId: booking.agentId };
         base = {
           bookingId: booking.id,
           customerId: booking.customerId,
@@ -259,9 +268,12 @@ export class ShipmentsService {
         ),
       ];
       if (problems.length) throw validationFailed(problems);
+      // A carrier or agent carried over from the booking is ongoing work, not a new choice.
+      const fromBooking = (field: 'carrierId' | 'agentId') =>
+        inherited !== null && base[field] === inherited[field];
       await this.checkLinks(tx, {
-        carrierId: base.carrierId,
-        agentId: base.agentId,
+        carrierId: fromBooking('carrierId') ? null : base.carrierId,
+        agentId: fromBooking('agentId') ? null : base.agentId,
         assignedToId: dto.assignedToId ?? null,
       });
 
@@ -1149,11 +1161,18 @@ export class ShipmentsService {
       assignedToId: number | null;
     },
   ) {
+    // Archived or deactivated partners cannot be chosen for new work (Phase 4A). Callers pass
+    // only links newly chosen; links kept from the booking or the shipment are not re-checked.
     if (links.carrierId) {
-      await requirePartyWithRole(tx, links.carrierId, 'carrier', 'carrierId');
+      await requireSelectablePartner(
+        tx,
+        links.carrierId,
+        'carrier',
+        'carrierId',
+      );
     }
     if (links.agentId) {
-      await requirePartyWithRole(tx, links.agentId, 'agent', 'agentId');
+      await requireSelectablePartner(tx, links.agentId, 'agent', 'agentId');
     }
     if (links.assignedToId) {
       await this.requireStaff(tx, links.assignedToId, 'assignedToId');

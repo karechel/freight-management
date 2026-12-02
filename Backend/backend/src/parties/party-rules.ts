@@ -47,21 +47,49 @@ export interface OpenWork {
   quotations: string[];
   /** Accepted quotations without a booking (repository owner, 2026-11-27, §17 question 18). */
   acceptedQuotations: string[];
+  /** Issued invoices with a balance still to pay (Phase 4A, 2026-12-01). */
+  unpaidInvoices?: string[];
 }
+
+/**
+ * Work and money still outstanding for an agent, supplier, carrier or transporter (Phase 4A,
+ * repository owner, 2026-12-01). Each list names the records by reference (or a short label).
+ */
+export interface PartnerOpenWork {
+  /** Undelivered shipments naming the partner as carrier or agent. */
+  partnerShipments: string[];
+  /** Pending or confirmed bookings naming the partner as carrier or agent. */
+  partnerBookings: string[];
+  /** Open (draft or sent, still valid) or accepted-but-unbooked quotations naming the agent. */
+  partnerQuotations: string[];
+  /** Planned or dispatched transport jobs given to the transporter. */
+  transportJobs: string[];
+  /** Supplier expenses not yet paid (pending approval or approved). */
+  unpaidExpenses: string[];
+}
+
+export type ArchiveCheck = OpenWork & Partial<PartnerOpenWork>;
 
 /** Shows at most this many references per kind in the archive refusal. */
 const LISTED = 5;
 
+const CUSTOMER_MESSAGE =
+  'This customer has open work, so they cannot be archived yet. Deliver the shipments, complete or cancel the bookings, decline or let the open quotations expire, and convert or decline the accepted quotations first.';
+
+const GENERAL_MESSAGE =
+  'This record has open work or unpaid amounts, so it cannot be archived yet. Resolve the records listed below first: deliver or reassign the shipments, complete or cancel the bookings and transport jobs, close the quotations, and settle the unpaid invoices and supplier expenses. To stop it being chosen for new work meanwhile, deactivate it instead.';
+
 /**
- * Archiving is refused while a customer has undelivered shipments, pending or confirmed bookings,
- * or open quotations (repository owner, 2026-11-26). Returns the refusal, naming the records, or
- * null when the customer can be archived.
+ * Archiving is refused while a party has open work (repository owner, 2026-11-26) or, since
+ * Phase 4A (2026-12-01), outstanding money: unpaid issued invoices, and for partners unpaid
+ * supplier expenses. Returns the refusal, naming the records, or null when the party can be
+ * archived. Disputes are not recorded in the system yet, so they cannot be checked.
  */
-export function archiveBlockers(open: OpenWork): {
+export function archiveBlockers(open: ArchiveCheck): {
   message: string;
   details: { field: string; messages: string[] }[];
 } | null {
-  const kinds = [
+  const customerKinds = [
     ['shipments', 'undelivered shipment', open.shipments],
     ['bookings', 'pending or confirmed booking', open.bookings],
     ['quotations', 'open quotation', open.quotations],
@@ -71,25 +99,94 @@ export function archiveBlockers(open: OpenWork): {
       open.acceptedQuotations,
     ],
   ] as const;
-  const details = kinds
-    .filter(([, , references]) => references.length > 0)
-    .map(([field, label, references]) => {
-      const listed = references.slice(0, LISTED).join(', ');
-      const more =
-        references.length > LISTED
-          ? ` and ${references.length - LISTED} more`
-          : '';
-      return {
-        field,
-        messages: [
-          `${references.length} ${label}${references.length === 1 ? '' : 's'}: ${listed}${more}.`,
-        ],
-      };
-    });
-  if (details.length === 0) return null;
-  return {
-    message:
-      'This customer has open work, so they cannot be archived yet. Deliver the shipments, complete or cancel the bookings, decline or let the open quotations expire, and convert or decline the accepted quotations first.',
-    details,
+  // [field, label, references]; "{s}" marks where the plural "s" goes.
+  const otherKinds = [
+    ['unpaidInvoices', 'unpaid invoice{s}', open.unpaidInvoices ?? []],
+    [
+      'partnerShipments',
+      'undelivered shipment{s} naming it as carrier or agent',
+      open.partnerShipments ?? [],
+    ],
+    [
+      'partnerBookings',
+      'pending or confirmed booking{s} naming it as carrier or agent',
+      open.partnerBookings ?? [],
+    ],
+    [
+      'partnerQuotations',
+      'open or unbooked quotation{s} naming it as agent',
+      open.partnerQuotations ?? [],
+    ],
+    [
+      'transportJobs',
+      'planned or dispatched transport job{s}',
+      open.transportJobs ?? [],
+    ],
+    ['unpaidExpenses', 'unpaid supplier expense{s}', open.unpaidExpenses ?? []],
+  ] as const;
+  const describe = ([field, label, references]: readonly [
+    string,
+    string,
+    readonly string[],
+  ]) => {
+    const listed = references.slice(0, LISTED).join(', ');
+    const more =
+      references.length > LISTED
+        ? ` and ${references.length - LISTED} more`
+        : '';
+    const plural = references.length === 1 ? '' : 's';
+    const text = label.includes('{s}')
+      ? label.replace('{s}', plural)
+      : `${label}${plural}`;
+    return {
+      field,
+      messages: [`${references.length} ${text}: ${listed}${more}.`],
+    };
   };
+  const customerDetails = customerKinds
+    .filter(([, , references]) => references.length > 0)
+    .map(describe);
+  const otherDetails = otherKinds
+    .filter(([, , references]) => references.length > 0)
+    .map(describe);
+  if (customerDetails.length + otherDetails.length === 0) return null;
+  return {
+    message: otherDetails.length === 0 ? CUSTOMER_MESSAGE : GENERAL_MESSAGE,
+    details: [...customerDetails, ...otherDetails],
+  };
+}
+
+/** Agents, suppliers, carriers and transporters: the parties managed as partners. */
+export const PARTNER_ROLES = [
+  'agent',
+  'supplier',
+  'carrier',
+  'transporter',
+] as const;
+export type PartnerRole = (typeof PARTNER_ROLES)[number];
+
+export const isPartnerRole = (role: string): role is PartnerRole =>
+  (PARTNER_ROLES as readonly string[]).includes(role);
+
+/** Which management permissions a party with these roles needs: customers, partners or both. */
+export function requiredManagePermissions(
+  roles: readonly string[],
+  codes: { customer: string; partner: string },
+): string[] {
+  const needed: string[] = [];
+  if (roles.includes('customer')) needed.push(codes.customer);
+  if (roles.some(isPartnerRole)) needed.push(codes.partner);
+  return needed;
+}
+
+/** Why a partner cannot be chosen for new work, or null when it can. */
+export type PartnerBlock = 'archived' | 'deactivated';
+
+export function partnerBlock(party: {
+  archivedAt: Date | null;
+  deactivatedAt: Date | null;
+}): PartnerBlock | null {
+  if (party.archivedAt !== null) return 'archived';
+  if (party.deactivatedAt !== null) return 'deactivated';
+  return null;
 }

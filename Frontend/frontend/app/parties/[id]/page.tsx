@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import { CustomerDetailView } from '@/components/customers/customer-detail-view';
 import { PartyDetailView } from '@/components/parties/party-detail-view';
 import { Card } from '@/components/ui/card';
@@ -43,6 +43,8 @@ async function LiveCustomerPage({ id }: { id: string }) {
       </>
     );
   }
+  // Agents, suppliers, carriers and transporters have their own pages (Phase 4A).
+  if (!customer.data.roles.includes('customer')) redirect(`/agents/${id}`);
   const permissions = user.ok ? user.data.permissions : [];
   return (
     <CustomerDetailView

@@ -2,6 +2,7 @@ import type { Numeric } from '@prisma/orm-postgres/target/codec-types';
 import { hashPassword, MIN_PASSWORD_LENGTH } from '../auth/password.js';
 import type { Db } from '../prisma/prisma.service.js';
 import {
+  ADDED_GRANTS,
   CHARGE_TYPES,
   PERMISSIONS,
   REFERENCE_FORMATS,
@@ -90,6 +91,37 @@ export async function seedSetup(
         });
         summary.grants += 1;
       }
+    }
+
+    // Grants added to an existing permission later, each applied once (see ADDED_GRANTS).
+    for (const { key, role, permission } of ADDED_GRANTS) {
+      const applied = await orm.public.AuditLog.where({
+        entityType: 'SetupGrant',
+        summary: key,
+      }).first();
+      if (applied) continue;
+      const roleId = roleIds.get(role)!;
+      const permissionId = permissionIds.get(permission)!;
+      let grant = await orm.public.RolePermission.where({
+        roleId,
+        permissionId,
+      }).first();
+      if (!grant) {
+        grant = await orm.public.RolePermission.create({
+          roleId,
+          permissionId,
+        });
+        summary.grants += 1;
+      }
+      await orm.public.AuditLog.create({
+        occurredAt: new Date(),
+        actorUserId: null,
+        entityType: 'SetupGrant',
+        entityId: grant.id,
+        action: 'grant',
+        summary: key,
+        changes: { after: { role, permission } },
+      });
     }
 
     for (const chargeType of CHARGE_TYPES) {

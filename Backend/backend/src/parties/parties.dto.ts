@@ -59,10 +59,19 @@ const OptionalPhone = () =>
     Matches(PHONE_PATTERN, { message: 'Enter a valid phone number.' }),
   );
 
+/** A party role, or "partner" for any of agent, supplier, carrier and transporter. */
+export const ROLE_FILTERS = [...PARTY_ROLES, 'partner'] as const;
+export type RoleFilter = (typeof ROLE_FILTERS)[number];
+
 export class ListPartiesQueryDto extends PaginationQueryDto {
   @IsOptional()
-  @IsIn(PARTY_ROLES)
-  role?: PartyRole;
+  @IsIn(ROLE_FILTERS)
+  role?: RoleFilter;
+
+  /** Deactivated partners (Phase 4A). Included by default, so existing callers are unchanged. */
+  @IsOptional()
+  @IsIn(ARCHIVED_FILTERS)
+  deactivated: ArchivedFilter = 'include';
 
   @IsOptional()
   @IsIn(ACCOUNT_STATUSES)

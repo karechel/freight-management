@@ -58,7 +58,7 @@ export default async function EditQuotationPage({ params }: PageProps<'/quotatio
       </>
     );
   }
-  const options = await getLiveQuotationFormOptions(returnTo, quotation.data.customer.id);
+  const options = await getLiveQuotationFormOptions(returnTo, quotation.data.customer.id, quotation.data.agent);
   if (!options.ok) return blocked('This page could not be loaded', options.message);
   return (
     <>

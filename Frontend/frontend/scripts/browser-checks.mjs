@@ -966,12 +966,195 @@ await step('a confirmed booking of an on-hold customer cannot become a shipment 
   expect(r.status === 409, `shipment created: ${r.status}`);
 });
 
+// ---------------------------------------------------------------------------------------------
+// Phase 4A (2026-12-01): agents and partners (deactivate, archive, restore) and staff accounts.
+// ---------------------------------------------------------------------------------------------
+const MANAGEMENT = 'g.nduta@freight-demo.example';
+const stamp = Date.now();
+let partnerId;
+let partnerName;
+
+await step('operations creates a carrier on the New partner page', async () => {
+  await signOut();
+  await signIn(OPERATIONS, DEMO);
+  await nav('/agents');
+  expect((await h1()) === 'Agents & partners', `heading ${await h1()}`);
+  await click('New partner');
+  await waitFor('location.pathname === "/agents/new"', 'new partner page');
+  await sleep(500);
+  // Submitting with no type shows the error first.
+  partnerName = `Browser Carrier Lines ${stamp}`;
+  await setField('partner-name', partnerName);
+  await click('Create partner');
+  await waitFor('document.body.innerText.includes("Choose at least one type")', 'type required');
+  await evaluate('document.getElementById("partner-role-carrier").click(), true');
+  await setField('partner-city', 'Mombasa');
+  await click('Create partner');
+  await waitFor('/^\\/agents\\/\\d+$/.test(location.pathname)', 'partner page');
+  partnerId = Number((await url()).split('/').pop());
+  const t = await text();
+  expect(t.includes(partnerName) && t.includes('Carrier') && t.includes('Active'), 'partner page content');
+  await shot('4a-partner-detail');
+});
+
+await step('a deactivated carrier keeps its booking but is not offered for new bookings', async () => {
+  await signOut();
+  await signIn(ADMIN.email, ADMIN.password);
+  const customer = await api('POST', '/api/backend/parties', { name: `Partner Browser Customer ${stamp}`, roles: ['customer'] });
+  const made = await api('POST', '/api/backend/bookings', {
+    customerId: customer.body.id, carrierId: partnerId, mode: 'sea', direction: 'import', origin: 'Shanghai, CN', destination: 'Mombasa', cargoSummary: 'Partner check',
+  });
+  expect(made.status === 201, `booking ${made.status}`);
+  globalThis.partnerBooking = made.body.reference;
+  await signOut();
+  await signIn(OPERATIONS, DEMO);
+  await nav(`/agents/${partnerId}`);
+  await click('Deactivate');
+  await waitFor('document.body.innerText.includes("Yes, deactivate")', 'confirmation');
+  await click('Yes, deactivate');
+  await waitFor('document.body.innerText.includes("Deactivated on")', 'deactivated notice');
+  await signOut();
+  await signIn(ADMIN.email, ADMIN.password);
+  await nav('/bookings/new');
+  const offered = await evaluate(`[...document.querySelectorAll('select option')].some((o) => o.text.startsWith(${JSON.stringify(partnerName)}))`);
+  expect(!offered, 'deactivated carrier is still offered');
+  const kept = await api('GET', `/api/backend/bookings/${globalThis.partnerBooking}`);
+  expect(kept.body.carrier?.id === partnerId, 'booking lost its carrier');
+});
+
+await step('archiving is refused while a booking names the partner, and the refusal lists it', async () => {
+  await signOut();
+  await signIn(OPERATIONS, DEMO);
+  await nav(`/agents/${partnerId}`);
+  await click('Reactivate');
+  await waitFor('document.body.innerText.includes("Yes, reactivate")', 'confirmation');
+  await click('Yes, reactivate');
+  await waitFor('!document.body.innerText.includes("Deactivated on")', 'reactivated');
+  await click('Archive');
+  await waitFor('document.body.innerText.includes("Yes, archive")', 'confirmation');
+  await click('Yes, archive');
+  await waitFor('document.body.innerText.includes("cannot be archived yet")', 'archive refusal');
+  expect((await text()).includes(globalThis.partnerBooking), 'refusal does not name the booking');
+  await shot('4a-archive-refused');
+});
+
+await step('only an administrator restores an archived partner', async () => {
+  await signOut();
+  await signIn(ADMIN.email, ADMIN.password);
+  await api('POST', `/api/backend/bookings/${globalThis.partnerBooking}/cancel`, { reason: 'Browser check' });
+  await signOut();
+  await signIn(OPERATIONS, DEMO);
+  await nav(`/agents/${partnerId}`);
+  await click('Archive');
+  await waitFor('document.body.innerText.includes("Yes, archive")', 'confirmation');
+  await click('Yes, archive');
+  await waitFor('document.body.innerText.includes("Archived on")', 'archived notice');
+  expect(!(await text()).includes('Restore'), 'operations is offered Restore');
+  await signOut();
+  await signIn(ADMIN.email, ADMIN.password);
+  await nav(`/agents/${partnerId}`);
+  await click('Restore');
+  await waitFor('document.body.innerText.includes("Yes, restore")', 'confirmation');
+  await click('Yes, restore');
+  await waitFor('!document.body.innerText.includes("Archived on")', 'restored');
+});
+
+await step('sales can view partners but not add or change them', async () => {
+  await signOut();
+  await signIn(SALES, DEMO);
+  await nav('/agents');
+  const t = await text();
+  expect(t.includes('Indigo Ocean Lines'), 'seeded carrier not listed');
+  expect(!t.includes('New partner'), 'sales offered New partner');
+  await nav(`/agents/${partnerId}`);
+  const d = await text();
+  expect(!d.includes('Deactivate') && !d.includes('Archive') && !d.includes('Edit'), 'sales offered partner actions');
+});
+
+let inviteUrl;
+const inviteEmail = `browser.invite.${stamp}@freight-demo.example`;
+
+await step('an administrator invites a staff member and gets a one-time link', async () => {
+  await signOut();
+  await signIn(ADMIN.email, ADMIN.password);
+  await nav('/users');
+  expect((await h1()) === 'Users & permissions', 'heading');
+  await click('Invite a staff member');
+  await waitFor('location.pathname === "/users/new"', 'invite page');
+  await sleep(500);
+  await setField('user-name', 'Browser Invitee');
+  await setField('user-email', inviteEmail);
+  await evaluate('document.getElementById("user-role-sales").click(), true');
+  await click('Create account and invitation link');
+  await waitFor('document.body.innerText.includes("Invitation link for")', 'link panel');
+  inviteUrl = await evaluate('document.querySelector("input[aria-label=\'Link to send\']").value');
+  expect(/\/account\/setup#[A-Za-z0-9_-]{43}$/.test(inviteUrl), `link ${inviteUrl}`);
+  await shot('4a-invitation-link');
+});
+
+await step('the invited person sets a password from the link and is signed in', async () => {
+  await signOut();
+  await send('Page.navigate', { url: inviteUrl });
+  await waitFor('document.body.innerText.includes("Choose a password for")', 'setup form');
+  expect(!(await evaluate('location.hash')), 'token left in the address bar');
+  await setField('account-setup-password', 'browser check password 1');
+  await setField('account-setup-confirm', 'browser check password 2');
+  await click('Set password and sign in');
+  await waitFor('document.body.innerText.includes("do not match")', 'mismatch error');
+  await setField('account-setup-confirm', 'browser check password 1');
+  await click('Set password and sign in');
+  await waitFor('location.pathname === "/"', 'dashboard');
+  const me = await api('GET', '/api/backend/auth/me');
+  expect(me.body?.email === inviteEmail && me.body.roles.join() === 'sales', 'not signed in as the new account');
+  // The link works only once.
+  await nav(inviteUrl.slice(inviteUrl.indexOf('/account')));
+  await waitFor('document.body.innerText.includes("already been used")', 'used link refused');
+});
+
+await step('management manages staff but cannot give the administrator role', async () => {
+  await signOut();
+  await signIn(MANAGEMENT, DEMO);
+  await nav('/users');
+  const t = await text();
+  expect(t.includes(inviteEmail) && t.includes('Active'), 'new account not listed as active');
+  await nav('/users/new');
+  await sleep(500);
+  await setField('user-name', 'Browser Manager Pick');
+  await setField('user-email', `browser.mgr.${stamp}@freight-demo.example`);
+  await evaluate('document.getElementById("user-role-admin").click(), true');
+  const adminChecked = await evaluate('document.getElementById("user-role-admin").checked');
+  expect(!adminChecked, 'management could tick the administrator role');
+  const admins = await api('GET', '/api/backend/users');
+  const adminAccount = admins.body.items.find((u) => u.roles.includes('admin'));
+  await nav(`/users/${adminAccount.id}`);
+  expect((await text()).includes('Only an administrator can change'), 'admin account editable by management');
+  await signOut();
+  await signIn(SALES, DEMO);
+  await nav('/users');
+  expect((await text()).includes('do not have access to staff accounts'), 'sales sees staff accounts');
+});
+
+await step('partners and staff pages fit a 390 px phone screen', async () => {
+  await signOut();
+  await signIn(ADMIN.email, ADMIN.password);
+  for (const path of ['/agents', `/agents/${partnerId}`, '/users', '/users/new']) {
+    await nav(path);
+    await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+    await sleep(400);
+    expect(await noSideScroll(), `${path} scrolls sideways at 390 px`);
+    await send('Emulation.clearDeviceMetricsOverride');
+  }
+  await shot('4a-users-390', 390);
+  await send('Emulation.clearDeviceMetricsOverride');
+});
+
 await step('demo pages load without errors and say which data is live', async () => {
   await signOut();
   await signIn(ADMIN.email, ADMIN.password);
   const pages = {
     '/': 'Demo data', '/parties': 'Live data', '/quotations': 'Live data', '/bookings': 'Live data', '/shipments': 'Live data',
     [`/shipments/${flowShipment}`]: 'Live data', '/shipments/new': 'Live data', [`/shipments/${flowShipment}/edit`]: 'Live data', '/settings': 'Demo data',
+    '/agents': 'Live data', [`/agents/${partnerId}`]: 'Live data', '/users': 'Live data',
   };
   for (const [path, badge] of Object.entries(pages)) {
     await nav(path);

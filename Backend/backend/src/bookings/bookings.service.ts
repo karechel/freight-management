@@ -15,7 +15,7 @@ import {
 } from '../credit/credit.service.js';
 import {
   requireActiveCustomer,
-  requirePartyWithRole,
+  requireSelectablePartner,
 } from '../parties/party-checks.js';
 import { containsPattern, newWorkBlock } from '../parties/party-rules.js';
 import { BILLING_VIEW } from '../parties/parties.service.js';
@@ -119,7 +119,12 @@ export class BookingsService {
       }
       await requireActiveCustomer(tx, quotation.customerId);
       if (dto.carrierId) {
-        await requirePartyWithRole(tx, dto.carrierId, 'carrier', 'carrierId');
+        await requireSelectablePartner(
+          tx,
+          dto.carrierId,
+          'carrier',
+          'carrierId',
+        );
       }
 
       const total = (await this.quotations.totals([quotation.id], tx)).get(
@@ -194,10 +199,15 @@ export class BookingsService {
     const result = await this.prisma.client.transaction(async (tx) => {
       await requireActiveCustomer(tx, dto.customerId);
       if (dto.agentId) {
-        await requirePartyWithRole(tx, dto.agentId, 'agent', 'agentId');
+        await requireSelectablePartner(tx, dto.agentId, 'agent', 'agentId');
       }
       if (dto.carrierId) {
-        await requirePartyWithRole(tx, dto.carrierId, 'carrier', 'carrierId');
+        await requireSelectablePartner(
+          tx,
+          dto.carrierId,
+          'carrier',
+          'carrierId',
+        );
       }
       const outcome = await this.credit.check(tx, {
         customerId: dto.customerId,

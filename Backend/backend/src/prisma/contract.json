@@ -136,6 +136,10 @@
       "model": "User",
       "namespace": "public"
     },
+    "UserInvitation": {
+      "model": "UserInvitation",
+      "namespace": "public"
+    },
     "UserRole": {
       "model": "UserRole",
       "namespace": "public"
@@ -533,6 +537,19 @@
               {
                 "name": "cancelled",
                 "value": "cancelled"
+              }
+            ]
+          },
+          "InvitationPurpose": {
+            "codecId": "pg/text@1",
+            "members": [
+              {
+                "name": "setup",
+                "value": "setup"
+              },
+              {
+                "name": "reset",
+                "value": "reset"
               }
             ]
           },
@@ -4226,6 +4243,13 @@
                   "kind": "scalar"
                 }
               },
+              "deactivatedAt": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar"
+                }
+              },
               "email": {
                 "nullable": true,
                 "type": {
@@ -4333,6 +4357,9 @@
                 },
                 "creditLimit": {
                   "column": "creditLimit"
+                },
+                "deactivatedAt": {
+                  "column": "deactivatedAt"
                 },
                 "email": {
                   "column": "email"
@@ -7214,6 +7241,146 @@
               },
               "namespaceId": "public",
               "table": "User"
+            }
+          },
+          "UserInvitation": {
+            "fields": {
+              "createdAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar"
+                }
+              },
+              "createdById": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "expiresAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar"
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "purpose": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                },
+                "valueSet": {
+                  "entityKind": "enum",
+                  "entityName": "InvitationPurpose",
+                  "namespaceId": "public",
+                  "plane": "domain"
+                }
+              },
+              "revokedAt": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar"
+                }
+              },
+              "tokenHash": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "usedAt": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar"
+                }
+              },
+              "userId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "createdBy": {
+                "cardinality": "N:1",
+                "nullable": true,
+                "on": {
+                  "localFields": [
+                    "createdById"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "User",
+                  "namespace": "public"
+                }
+              },
+              "user": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "userId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "User",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "createdAt": {
+                  "column": "createdAt"
+                },
+                "createdById": {
+                  "column": "createdById"
+                },
+                "expiresAt": {
+                  "column": "expiresAt"
+                },
+                "id": {
+                  "column": "id"
+                },
+                "purpose": {
+                  "column": "purpose"
+                },
+                "revokedAt": {
+                  "column": "revokedAt"
+                },
+                "tokenHash": {
+                  "column": "tokenHash"
+                },
+                "usedAt": {
+                  "column": "usedAt"
+                },
+                "userId": {
+                  "column": "userId"
+                }
+              },
+              "namespaceId": "public",
+              "table": "UserInvitation"
             }
           },
           "UserRole": {
@@ -10637,6 +10804,12 @@
                   "nullable": true,
                   "typeRef": "Money"
                 },
+                "deactivatedAt": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "nativeType": "timestamptz",
+                  "nullable": true,
+                  "typeRef": "Instant"
+                },
                 "email": {
                   "codecId": "pg/text@1",
                   "nativeType": "text",
@@ -13621,6 +13794,149 @@
                 }
               ]
             },
+            "UserInvitation": {
+              "checks": [
+                {
+                  "expression": "\"purpose\" IN ('setup', 'reset')",
+                  "name": "UserInvitation_purpose_check_fc4ff10c",
+                  "prefix": "UserInvitation_purpose_check"
+                },
+                {
+                  "expression": "\"expiresAt\" > \"createdAt\"",
+                  "name": "user_invitation_expires_after_creation_ba6ba4ee",
+                  "prefix": "user_invitation_expires_after_creation"
+                }
+              ],
+              "columns": {
+                "createdAt": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nativeType": "timestamptz",
+                  "nullable": false,
+                  "typeRef": "Instant"
+                },
+                "createdById": {
+                  "codecId": "pg/int4@1",
+                  "nativeType": "int4",
+                  "nullable": true
+                },
+                "expiresAt": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "nativeType": "timestamptz",
+                  "nullable": false,
+                  "typeRef": "Instant"
+                },
+                "id": {
+                  "codecId": "pg/int4@1",
+                  "default": {
+                    "expression": "autoincrement()",
+                    "kind": "function"
+                  },
+                  "nativeType": "int4",
+                  "nullable": false
+                },
+                "purpose": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false,
+                  "valueSet": {
+                    "entityKind": "valueSet",
+                    "entityName": "InvitationPurpose",
+                    "namespaceId": "public",
+                    "plane": "storage"
+                  }
+                },
+                "revokedAt": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "nativeType": "timestamptz",
+                  "nullable": true,
+                  "typeRef": "Instant"
+                },
+                "tokenHash": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "usedAt": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "nativeType": "timestamptz",
+                  "nullable": true,
+                  "typeRef": "Instant"
+                },
+                "userId": {
+                  "codecId": "pg/int4@1",
+                  "nativeType": "int4",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [
+                {
+                  "source": {
+                    "columns": [
+                      "userId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "UserInvitation"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "User"
+                  }
+                },
+                {
+                  "source": {
+                    "columns": [
+                      "createdById"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "UserInvitation"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "User"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "createdById"
+                  ],
+                  "name": "UserInvitation_createdById_idx_8bf640ed",
+                  "prefix": "UserInvitation_createdById_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "userId"
+                  ],
+                  "name": "UserInvitation_userId_idx_a489d58a",
+                  "prefix": "UserInvitation_userId_idx",
+                  "unique": false
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": [
+                {
+                  "columns": [
+                    "tokenHash"
+                  ]
+                }
+              ]
+            },
             "UserRole": {
               "columns": {
                 "id": {
@@ -13867,6 +14183,13 @@
                 "cancelled"
               ]
             },
+            "InvitationPurpose": {
+              "kind": "valueSet",
+              "values": [
+                "setup",
+                "reset"
+              ]
+            },
             "IssueStatus": {
               "kind": "valueSet",
               "values": [
@@ -14036,7 +14359,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "9e7525994cc714cbd7e14206800c9edfb1fa22728f0ca2b813dd94de450da3db",
+    "storageHash": "d184b94013fff1ee795b06e515fa3ea5e57737131e01e97112b1f792cb7ad82f",
     "types": {
       "CalDate": {
         "codecId": "pg/date-string@1",

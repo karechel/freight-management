@@ -11,7 +11,7 @@ import type { Page } from '../common/pagination.dto.js';
 import { validationFailed } from '../common/validation-exception.js';
 import {
   requireActiveCustomer,
-  requirePartyWithRole,
+  requireSelectablePartner,
 } from '../parties/party-checks.js';
 import { containsPattern, newWorkBlock } from '../parties/party-rules.js';
 import { PrismaService, type Tx } from '../prisma/prisma.service.js';
@@ -174,7 +174,7 @@ export class QuotationsService {
     const reference = await this.prisma.client.transaction(async (tx) => {
       await requireActiveCustomer(tx, dto.customerId);
       if (dto.agentId) {
-        await requirePartyWithRole(tx, dto.agentId, 'agent', 'agentId');
+        await requireSelectablePartner(tx, dto.agentId, 'agent', 'agentId');
       }
       const duplicatedFromId = await this.duplicatedFromId(
         tx,
@@ -281,7 +281,7 @@ export class QuotationsService {
         await requireActiveCustomer(tx, dto.customerId);
       }
       if (dto.agentId && dto.agentId !== before.agentId) {
-        await requirePartyWithRole(tx, dto.agentId, 'agent', 'agentId');
+        await requireSelectablePartner(tx, dto.agentId, 'agent', 'agentId');
       }
 
       const patch = {

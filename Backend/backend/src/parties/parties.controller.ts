@@ -22,11 +22,7 @@ import {
   UpdateContactDto,
   UpdatePartyDto,
 } from './parties.dto.js';
-import {
-  PARTIES_MANAGE,
-  PARTIES_VIEW,
-  PartiesService,
-} from './parties.service.js';
+import { PARTIES_VIEW, PartiesService } from './parties.service.js';
 
 @Controller('parties')
 export class PartiesController {
@@ -44,7 +40,10 @@ export class PartiesController {
     return this.parties.getOne(id, user);
   }
 
-  @RequirePermission(PARTIES_MANAGE)
+  /**
+   * Customers need `parties.manage`; agents, suppliers, carriers and transporters need
+   * `partners.manage` (Phase 4A). The service checks, as it depends on the roles.
+   */
   @Post()
   create(@Body() dto: CreatePartyDto, @CurrentUser() user: Principal) {
     return this.parties.create(dto, user);
@@ -60,7 +59,7 @@ export class PartiesController {
     return this.parties.update(id, dto, user);
   }
 
-  @RequirePermission(PARTIES_MANAGE)
+  /** Permissions depend on the party's roles; the service checks them. */
   @Post(':id/archive')
   @HttpCode(200)
   archive(
@@ -70,7 +69,7 @@ export class PartiesController {
     return this.parties.archive(id, user);
   }
 
-  @RequirePermission(PARTIES_MANAGE)
+  /** Customers: `parties.manage`. Partners: `partners.restore` (administrators only). */
   @Post(':id/restore')
   @HttpCode(200)
   restore(
@@ -80,7 +79,25 @@ export class PartiesController {
     return this.parties.restore(id, user);
   }
 
-  @RequirePermission(PARTIES_MANAGE)
+  /** Agents, suppliers, carriers and transporters only; `partners.manage`. */
+  @Post(':id/deactivate')
+  @HttpCode(200)
+  deactivate(
+    @Param('id', ParseIdPipe) id: number,
+    @CurrentUser() user: Principal,
+  ) {
+    return this.parties.deactivate(id, user);
+  }
+
+  @Post(':id/reactivate')
+  @HttpCode(200)
+  reactivate(
+    @Param('id', ParseIdPipe) id: number,
+    @CurrentUser() user: Principal,
+  ) {
+    return this.parties.reactivate(id, user);
+  }
+
   @Post(':id/contacts')
   addContact(
     @Param('id', ParseIdPipe) id: number,
@@ -90,7 +107,6 @@ export class PartiesController {
     return this.parties.addContact(id, dto, user);
   }
 
-  @RequirePermission(PARTIES_MANAGE)
   @Patch(':id/contacts/:contactId')
   updateContact(
     @Param('id', ParseIdPipe) id: number,
@@ -101,7 +117,6 @@ export class PartiesController {
     return this.parties.updateContact(id, contactId, dto, user);
   }
 
-  @RequirePermission(PARTIES_MANAGE)
   @Delete(':id/contacts/:contactId')
   @HttpCode(204)
   removeContact(

@@ -16,6 +16,8 @@ export const ROLES = [
 export type RoleCode = (typeof ROLES)[number]['code'];
 
 export const PERMISSIONS: Record<string, string> = {
+  // Admin and management (Phase 4A, 2026-12-01). Only an administrator can give or remove the
+  // admin role or change an administrator's account; the users service enforces that.
   'users.manage': 'Manage staff accounts and roles',
   'settings.references.manage': 'Change reference number formats',
   // Admin only (allStaffPermissions). Added 2026-11-26: the tax defaults are provisional until the
@@ -27,6 +29,11 @@ export const PERMISSIONS: Record<string, string> = {
   'parties.billing.view': 'View customer billing information',
   'parties.billing.manage': 'Change payment terms and credit limits',
   'parties.status.manage': 'Change customer account status (on hold, closed)',
+  // Phase 4A (2026-12-01): agents, suppliers, carriers and transporters.
+  'partners.manage':
+    'Create, edit, deactivate and archive agents, suppliers, carriers and transporters',
+  'partners.restore':
+    'Restore archived agents, suppliers, carriers and transporters',
   'quotations.view': 'View quotations and bookings',
   'quotations.manage': 'Create and edit quotations and bookings',
   'shipments.view': 'View shipments and tracking',
@@ -67,6 +74,7 @@ export const ROLE_PERMISSIONS: Record<RoleCode, string[]> = {
   ],
   operations: [
     'parties.view',
+    'partners.manage',
     'quotations.view',
     'shipments.view',
     'shipments.manage',
@@ -97,9 +105,28 @@ export const ROLE_PERMISSIONS: Record<RoleCode, string[]> = {
     'charges.view',
     'transactions.approve',
     'reports.view',
+    'users.manage',
   ],
   customer: ['portal.own.view'],
 };
+
+/**
+ * Grants of an existing permission added after it was first seeded. The setup seed normally
+ * grants only new permissions (so grants an administrator removed stay removed); each entry here
+ * is applied once, recorded in the audit log under `key`, and never re-applied after that.
+ */
+export const ADDED_GRANTS: {
+  key: string;
+  role: RoleCode;
+  permission: string;
+}[] = [
+  {
+    // Repository owner, 2026-12-01: admin and management manage staff accounts.
+    key: '2026-12-01 management users.manage',
+    role: 'management',
+    permission: 'users.manage',
+  },
+];
 
 export const REFERENCE_FORMATS: {
   documentType: ContractDocumentType;

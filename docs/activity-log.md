@@ -2392,3 +2392,36 @@ After the Necessary corrections in 16.5 are reviewed and applied, the file is su
 - **For the repository owner (pulling):** the README files are still the framework boilerplate; the project state is described in this file, `docs/IMPLEMENTATION_ROADMAP.md` and `docs/activity-log.md`.
 - **History archived (§15 rule 7):** this file reached 110,112 characters, so LOG-20261127-0010-owner-decisions was moved verbatim to the end of `docs/activity-log.md` Part C (checked against `git show HEAD:CLAUDE.md`); §13 summary and the §14 pointers updated.
 - **Commits and pushes:** Phase 2 `ea7e7ad` and this entry's Phase 3 commit pushed (no force); full hashes verified with `git ls-remote` in the session reply.
+
+### LOG-20261127-0100-handover-correction — Current-state documentation corrected to match LOG-20261127-0050-finalise
+- Time: 2026-11-27 01:00:02 +03:00 (start) to about 01:10 (Africa/Nairobi) — source: PowerShell `Get-Date`.
+- Contributor/session: Sean Macharia (operator) / Claude Code (Opus 5.5).
+- **Instruction received:** a pasted document, "Correct the final handover documentation after November 27 finalisation": make §14 and the other current-state statements agree with LOG-20261127-0050-finalise; no change to log entries, archives, code, permissions, branches' implementation history, the demonstration processes or the database; no PR opened or merged.
+- **Git verified before editing:** after `git fetch origin --prune`: `feature/quotations-phase2` = `origin/…` = `ea7e7adb4d4d4e8fead03ceafc44812ce2f9c531`; `feature/shipments-phase3` = `origin/…` = `a6261e9ff99ac209cd5247301185bcca1c93f419` (documentation commit on top of the code commit `f96903b2fe32b6e128f4996e76864935c659eab0`); `ea7e7ad` is on the Phase 2 branch and `f96903b` on the Phase 3 branch; clean; no stashes.
+- **Inconsistencies found (current-state statements only):**
+  1. §14 described the PRs as "two separate PRs, opened by a contributor in the browser", which read as if they existed; **neither PR has been opened** (LOG-20261127-0050-finalise).
+  2. §14 gave Phase 2's results as 137 unit, 168 end-to-end, 26/26 browser and only the 2026-11-26 decisions; latest: **137 unit, 173 end-to-end, 27/27 browser**, with the 2026-11-27 decisions.
+  3. §14 did not state Phase 3's latest results (155 unit, 193 end-to-end, 52/52 browser) or the approved completion criteria, and still said "A Phase 3 PR would target …".
+  4. §14's demonstration bullet still began with the 2026-11-26 preparation and the `baddadb` rebuild, mixing old and new builds; the demonstration runs `f96903b` (PIDs 23212 and 13160).
+  5. §14 did not state question 16's answer; its live-pages list omitted Shipments; its Git bullet pointed at an archived entry for the Phase 2 hash.
+  6. §5's Phase 2 and Phase 3 rows ended with the 2026-11-26 counts; `docs/IMPLEMENTATION_ROADMAP.md`'s Phase 2 and Phase 3 headings said "awaiting the PR (opened in the browser by a contributor)" and "Built and verified (2026-11-26)".
+- **Changes (this branch only):** §14 rewritten (Git, done, live pages, pull requests "not yet opened", demonstration, outstanding); an update note appended to the §5 Phase 2 and Phase 3 rows (earlier text kept); the roadmap's Phase 2 and Phase 3 status headings updated. Earlier log entries, `docs/activity-log.md` and the archived entries were **not** edited; LOG-20261127-0050-finalise stays the authoritative record.
+- **Phase 2 branch not changed:** its copy of `CLAUDE.md` is the older handover file (the current one lives on `feature/shipments-phase3`, as recorded in LOG-20261127-0010 and -0050), and its §14 does not claim a PR was opened. Editing its §14 too would only create a guaranteed merge conflict.
+- **Not changed:** application code, permissions, branch history (no amend, rebase or force-push), the demonstration processes (3000 → 23212, 3001 → 13160, untouched) and both databases (nothing run against them).
+- **History archived (§15 rule 7):** this file reached 103,692 characters, so LOG-20261127-0050-finalise was moved verbatim to the end of `docs/activity-log.md` Part C (checked against `git show HEAD:CLAUDE.md`); it remains the authoritative record of the finalisation; §13 summary and the §14 pointer updated.
+- **Tests:** none run (documentation only).
+- **Commit and push:** committed and pushed to `feature/shipments-phase3` (no force); hash verified with `git ls-remote` in the session reply.
+
+### LOG-20261127-0111-verify-and-close — Read-only GitHub handover verification; session paused
+- Time: 2026-11-27, from 01:07:15 (verification start) to 01:11:24 +03:00 (this entry) (Africa/Nairobi) — source: PowerShell `Get-Date`.
+- Contributor/session: Sean Macharia (operator) / Claude Code (Opus 5.5).
+- **Instructions received:** (1) "Final Phase 2 and Phase 3 GitHub handover verification", read-only; (2) "commit and push everything for now, i will be back".
+- **Verified (read-only):**
+  - Git: `main` = `cbad567a3cef33e63bc66a166e22a0de593901f2`; `feature/quotations-phase2` = `ea7e7adb4d4d4e8fead03ceafc44812ce2f9c531`; `feature/shipments-phase3` = `53fd029f2cdd47f4de9dcb5c13f906c0422cb1db`; each equal to its tracking ref and to `git ls-remote origin`; 0 ahead, 0 behind; clean; no stashes; one worktree.
+  - Remote contents: Phase 2 holds questions 16 (record), 17 and 18; Phase 3 holds questions 16 (record), 19, 20.1, 20.2 and 21, the approved completion criteria and LOG-20261127-0100-handover-correction; `settings.tax.manage` reaches admin only in both branches' seed data. No code changed after `f96903b` (later commits touch only `CLAUDE.md` and `docs/`).
+  - Pull requests: `git ls-remote origin "refs/pull/*"` lists only PRs #1–#4, so **neither Phase 2 nor Phase 3 PR exists**.
+  - Branch graph: merge base `ab2962b02baee213f2f858b765046bc0c1675205`; Phase 3 has 9 commits not in Phase 2 and lacks `23dc964` and `ea7e7ad`; `git merge-tree --write-tree` of the two remote heads exits 0 (no conflicts).
+  - Demonstration: port 3000 → PID 23212 (`next start`), port 3001 → PID 13160 (`node dist/main`), both started 00:49:29 from builds of 00:48–00:49 (after `f96903b`, committed 00:30:49); `/health` ok, `/login` 200; the builds contain `completeBookingIfDelivered` and the question 19 page text.
+  - Documentation: §14, the roadmap headings and the archived 2026-11-27 entries agree; remaining older figures are in dated history. Noted, not changed: the Phase 2 branch's own `CLAUDE.md` is the older copy (its §17 shows questions 17 and 18 unanswered); the current handover lives on this branch.
+- **Changes:** only this entry, committed and pushed to `feature/shipments-phase3` (no force). No code, database, process or Phase 2 branch change; nothing merged; no PR opened or retargeted.
+- **For the next session:** `git status`, `git fetch`; read §14. Next steps: open both PRs in the browser; owner reviews and merges Phase 2; with approval merge `main` into Phase 3, re-test, retarget and merge.
