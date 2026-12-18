@@ -34,7 +34,7 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'d184b94013fff1ee795b06e515fa3ea5e57737131e01e97112b1f792cb7ad82f'>;
+  StorageHashBase<'3c262799e0cd8edd47c98e63d65546855cb1404513705cb126035b637110f0b6'>;
 export type ExecutionHash = ExecutionHashBase<string>;
 export type ProfileHash =
   ProfileHashBase<'3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2'>;
@@ -412,6 +412,23 @@ export type FieldOutputTypes = {
         | 'query';
       readonly updatedAt: Date;
     };
+    readonly Dispute: {
+      readonly category: 'billing' | 'cargo_claim' | 'customs_query' | 'service' | 'other';
+      readonly createdAt: Date;
+      readonly expenseId: CodecTypes['pg/int4@1']['output'] | null;
+      readonly id: CodecTypes['pg/int4@1']['output'];
+      readonly invoiceId: CodecTypes['pg/int4@1']['output'] | null;
+      readonly openedAt: Date;
+      readonly openedById: CodecTypes['pg/int4@1']['output'] | null;
+      readonly partyId: CodecTypes['pg/int4@1']['output'];
+      readonly reason: CodecTypes['pg/text@1']['output'];
+      readonly resolution: CodecTypes['pg/text@1']['output'] | null;
+      readonly resolvedAt: Date | null;
+      readonly resolvedById: CodecTypes['pg/int4@1']['output'] | null;
+      readonly shipmentId: CodecTypes['pg/int4@1']['output'] | null;
+      readonly status: 'open' | 'resolved';
+      readonly updatedAt: Date;
+    };
     readonly Document: {
       readonly bookingId: CodecTypes['pg/int4@1']['output'] | null;
       readonly category: 'operational' | 'financial' | 'customs';
@@ -484,6 +501,8 @@ export type FieldOutputTypes = {
       readonly updatedAt: Date;
     };
     readonly Invoice: {
+      readonly cancellationReason: CodecTypes['pg/text@1']['output'] | null;
+      readonly cancelledAt: Date | null;
       readonly createdAt: Date;
       readonly createdById: CodecTypes['pg/int4@1']['output'] | null;
       readonly customerId: CodecTypes['pg/int4@1']['output'];
@@ -500,7 +519,7 @@ export type FieldOutputTypes = {
       readonly legalHold: CodecTypes['pg/bool@1']['output'];
       readonly legalHoldReason: CodecTypes['pg/text@1']['output'] | null;
       readonly notes: CodecTypes['pg/text@1']['output'] | null;
-      readonly number: CodecTypes['pg/text@1']['output'];
+      readonly number: CodecTypes['pg/text@1']['output'] | null;
       readonly shipmentId: CodecTypes['pg/int4@1']['output'];
       readonly status: 'draft' | 'issued' | 'cancelled';
       readonly subtotal: Numeric<14, 2> | null;
@@ -564,6 +583,8 @@ export type FieldOutputTypes = {
       readonly amount: Numeric<14, 2>;
       readonly bounceReason: CodecTypes['pg/text@1']['output'] | null;
       readonly bouncedAt: Date | null;
+      readonly cancellationReason: CodecTypes['pg/text@1']['output'] | null;
+      readonly cancelledAt: Date | null;
       readonly chequeBank: CodecTypes['pg/text@1']['output'] | null;
       readonly chequeDate: CodecTypes['pg/date-string@1']['output'] | null;
       readonly chequeNumber: CodecTypes['pg/text@1']['output'] | null;
@@ -987,6 +1008,23 @@ export type FieldInputTypes = {
         | 'query';
       readonly updatedAt: CodecTypes['pg/timestamptz-date@1']['input'];
     };
+    readonly Dispute: {
+      readonly category: 'billing' | 'cargo_claim' | 'customs_query' | 'service' | 'other';
+      readonly createdAt: CodecTypes['pg/timestamptz-date@1']['input'];
+      readonly expenseId: CodecTypes['pg/int4@1']['input'] | null;
+      readonly id: CodecTypes['pg/int4@1']['input'];
+      readonly invoiceId: CodecTypes['pg/int4@1']['input'] | null;
+      readonly openedAt: CodecTypes['pg/timestamptz-date@1']['input'];
+      readonly openedById: CodecTypes['pg/int4@1']['input'] | null;
+      readonly partyId: CodecTypes['pg/int4@1']['input'];
+      readonly reason: CodecTypes['pg/text@1']['input'];
+      readonly resolution: CodecTypes['pg/text@1']['input'] | null;
+      readonly resolvedAt: CodecTypes['pg/timestamptz-date@1']['input'] | null;
+      readonly resolvedById: CodecTypes['pg/int4@1']['input'] | null;
+      readonly shipmentId: CodecTypes['pg/int4@1']['input'] | null;
+      readonly status: 'open' | 'resolved';
+      readonly updatedAt: CodecTypes['pg/timestamptz-date@1']['input'];
+    };
     readonly Document: {
       readonly bookingId: CodecTypes['pg/int4@1']['input'] | null;
       readonly category: 'operational' | 'financial' | 'customs';
@@ -1059,6 +1097,8 @@ export type FieldInputTypes = {
       readonly updatedAt: CodecTypes['pg/timestamptz-date@1']['input'];
     };
     readonly Invoice: {
+      readonly cancellationReason: CodecTypes['pg/text@1']['input'] | null;
+      readonly cancelledAt: CodecTypes['pg/timestamptz-date@1']['input'] | null;
       readonly createdAt: CodecTypes['pg/timestamptz-date@1']['input'];
       readonly createdById: CodecTypes['pg/int4@1']['input'] | null;
       readonly customerId: CodecTypes['pg/int4@1']['input'];
@@ -1075,7 +1115,7 @@ export type FieldInputTypes = {
       readonly legalHold: CodecTypes['pg/bool@1']['input'];
       readonly legalHoldReason: CodecTypes['pg/text@1']['input'] | null;
       readonly notes: CodecTypes['pg/text@1']['input'] | null;
-      readonly number: CodecTypes['pg/text@1']['input'];
+      readonly number: CodecTypes['pg/text@1']['input'] | null;
       readonly shipmentId: CodecTypes['pg/int4@1']['input'];
       readonly status: 'draft' | 'issued' | 'cancelled';
       readonly subtotal: CodecTypes['pg/numeric@1']['input'] | null;
@@ -1139,6 +1179,8 @@ export type FieldInputTypes = {
       readonly amount: CodecTypes['pg/numeric@1']['input'];
       readonly bounceReason: CodecTypes['pg/text@1']['input'] | null;
       readonly bouncedAt: CodecTypes['pg/timestamptz-date@1']['input'] | null;
+      readonly cancellationReason: CodecTypes['pg/text@1']['input'] | null;
+      readonly cancelledAt: CodecTypes['pg/timestamptz-date@1']['input'] | null;
       readonly chequeBank: CodecTypes['pg/text@1']['input'] | null;
       readonly chequeDate: CodecTypes['pg/date-string@1']['input'] | null;
       readonly chequeNumber: CodecTypes['pg/text@1']['input'] | null;
@@ -1562,6 +1604,23 @@ export type StorageColumnTypes = {
         | 'query';
       readonly updatedAt: Date;
     };
+    readonly Dispute: {
+      readonly category: 'billing' | 'cargo_claim' | 'customs_query' | 'service' | 'other';
+      readonly createdAt: Date;
+      readonly expenseId: CodecTypes['pg/int4@1']['output'] | null;
+      readonly id: CodecTypes['pg/int4@1']['output'];
+      readonly invoiceId: CodecTypes['pg/int4@1']['output'] | null;
+      readonly openedAt: Date;
+      readonly openedById: CodecTypes['pg/int4@1']['output'] | null;
+      readonly partyId: CodecTypes['pg/int4@1']['output'];
+      readonly reason: CodecTypes['pg/text@1']['output'];
+      readonly resolution: CodecTypes['pg/text@1']['output'] | null;
+      readonly resolvedAt: Date | null;
+      readonly resolvedById: CodecTypes['pg/int4@1']['output'] | null;
+      readonly shipmentId: CodecTypes['pg/int4@1']['output'] | null;
+      readonly status: 'open' | 'resolved';
+      readonly updatedAt: Date;
+    };
     readonly Document: {
       readonly bookingId: CodecTypes['pg/int4@1']['output'] | null;
       readonly category: 'operational' | 'financial' | 'customs';
@@ -1634,6 +1693,8 @@ export type StorageColumnTypes = {
       readonly updatedAt: Date;
     };
     readonly Invoice: {
+      readonly cancellationReason: CodecTypes['pg/text@1']['output'] | null;
+      readonly cancelledAt: Date | null;
       readonly createdAt: Date;
       readonly createdById: CodecTypes['pg/int4@1']['output'] | null;
       readonly customerId: CodecTypes['pg/int4@1']['output'];
@@ -1650,7 +1711,7 @@ export type StorageColumnTypes = {
       readonly legalHold: CodecTypes['pg/bool@1']['output'];
       readonly legalHoldReason: CodecTypes['pg/text@1']['output'] | null;
       readonly notes: CodecTypes['pg/text@1']['output'] | null;
-      readonly number: CodecTypes['pg/text@1']['output'];
+      readonly number: CodecTypes['pg/text@1']['output'] | null;
       readonly shipmentId: CodecTypes['pg/int4@1']['output'];
       readonly status: 'draft' | 'issued' | 'cancelled';
       readonly subtotal: Numeric<14, 2> | null;
@@ -1714,6 +1775,8 @@ export type StorageColumnTypes = {
       readonly amount: Numeric<14, 2>;
       readonly bouncedAt: Date | null;
       readonly bounceReason: CodecTypes['pg/text@1']['output'] | null;
+      readonly cancellationReason: CodecTypes['pg/text@1']['output'] | null;
+      readonly cancelledAt: Date | null;
       readonly chequeBank: CodecTypes['pg/text@1']['output'] | null;
       readonly chequeDate: CodecTypes['pg/date-string@1']['output'] | null;
       readonly chequeNumber: CodecTypes['pg/text@1']['output'] | null;
@@ -2137,6 +2200,23 @@ export type StorageColumnInputTypes = {
         | 'query';
       readonly updatedAt: CodecTypes['pg/timestamptz-date@1']['input'];
     };
+    readonly Dispute: {
+      readonly category: 'billing' | 'cargo_claim' | 'customs_query' | 'service' | 'other';
+      readonly createdAt: CodecTypes['pg/timestamptz-date@1']['input'];
+      readonly expenseId: CodecTypes['pg/int4@1']['input'] | null;
+      readonly id: CodecTypes['pg/int4@1']['input'];
+      readonly invoiceId: CodecTypes['pg/int4@1']['input'] | null;
+      readonly openedAt: CodecTypes['pg/timestamptz-date@1']['input'];
+      readonly openedById: CodecTypes['pg/int4@1']['input'] | null;
+      readonly partyId: CodecTypes['pg/int4@1']['input'];
+      readonly reason: CodecTypes['pg/text@1']['input'];
+      readonly resolution: CodecTypes['pg/text@1']['input'] | null;
+      readonly resolvedAt: CodecTypes['pg/timestamptz-date@1']['input'] | null;
+      readonly resolvedById: CodecTypes['pg/int4@1']['input'] | null;
+      readonly shipmentId: CodecTypes['pg/int4@1']['input'] | null;
+      readonly status: 'open' | 'resolved';
+      readonly updatedAt: CodecTypes['pg/timestamptz-date@1']['input'];
+    };
     readonly Document: {
       readonly bookingId: CodecTypes['pg/int4@1']['input'] | null;
       readonly category: 'operational' | 'financial' | 'customs';
@@ -2209,6 +2289,8 @@ export type StorageColumnInputTypes = {
       readonly updatedAt: CodecTypes['pg/timestamptz-date@1']['input'];
     };
     readonly Invoice: {
+      readonly cancellationReason: CodecTypes['pg/text@1']['input'] | null;
+      readonly cancelledAt: CodecTypes['pg/timestamptz-date@1']['input'] | null;
       readonly createdAt: CodecTypes['pg/timestamptz-date@1']['input'];
       readonly createdById: CodecTypes['pg/int4@1']['input'] | null;
       readonly customerId: CodecTypes['pg/int4@1']['input'];
@@ -2225,7 +2307,7 @@ export type StorageColumnInputTypes = {
       readonly legalHold: CodecTypes['pg/bool@1']['input'];
       readonly legalHoldReason: CodecTypes['pg/text@1']['input'] | null;
       readonly notes: CodecTypes['pg/text@1']['input'] | null;
-      readonly number: CodecTypes['pg/text@1']['input'];
+      readonly number: CodecTypes['pg/text@1']['input'] | null;
       readonly shipmentId: CodecTypes['pg/int4@1']['input'];
       readonly status: 'draft' | 'issued' | 'cancelled';
       readonly subtotal: CodecTypes['pg/numeric@1']['input'] | null;
@@ -2289,6 +2371,8 @@ export type StorageColumnInputTypes = {
       readonly amount: CodecTypes['pg/numeric@1']['input'];
       readonly bouncedAt: CodecTypes['pg/timestamptz-date@1']['input'] | null;
       readonly bounceReason: CodecTypes['pg/text@1']['input'] | null;
+      readonly cancellationReason: CodecTypes['pg/text@1']['input'] | null;
+      readonly cancelledAt: CodecTypes['pg/timestamptz-date@1']['input'] | null;
       readonly chequeBank: CodecTypes['pg/text@1']['input'] | null;
       readonly chequeDate: CodecTypes['pg/date-string@1']['input'] | null;
       readonly chequeNumber: CodecTypes['pg/text@1']['input'] | null;
@@ -2742,6 +2826,31 @@ export namespace Models {
     shipment: public_Shipment;
     readonly [RelationKeys]?: 'createdBy' | 'shipment';
   };
+  export type public_Dispute = {
+    category: 'billing' | 'cargo_claim' | 'customs_query' | 'service' | 'other';
+    createdAt: Date;
+    expenseId: CodecTypes['pg/int4@1']['output'] | null;
+    id: CodecTypes['pg/int4@1']['output'];
+    invoiceId: CodecTypes['pg/int4@1']['output'] | null;
+    openedAt: Date;
+    openedById: CodecTypes['pg/int4@1']['output'] | null;
+    partyId: CodecTypes['pg/int4@1']['output'];
+    reason: CodecTypes['pg/text@1']['output'];
+    resolution: CodecTypes['pg/text@1']['output'] | null;
+    resolvedAt: Date | null;
+    resolvedById: CodecTypes['pg/int4@1']['output'] | null;
+    shipmentId: CodecTypes['pg/int4@1']['output'] | null;
+    status: 'open' | 'resolved';
+    updatedAt: Date;
+    expense: public_Expense | null;
+    invoice: public_Invoice | null;
+    openedBy: public_User | null;
+    party: public_Party;
+    resolvedBy: public_User | null;
+    shipment: public_Shipment | null;
+    readonly [RelationKeys]?:
+      'expense' | 'invoice' | 'openedBy' | 'party' | 'resolvedBy' | 'shipment';
+  };
   export type public_Document = {
     bookingId: CodecTypes['pg/int4@1']['output'] | null;
     category: 'operational' | 'financial' | 'customs';
@@ -2848,6 +2957,8 @@ export namespace Models {
       | 'transportJob';
   };
   export type public_Invoice = {
+    cancellationReason: CodecTypes['pg/text@1']['output'] | null;
+    cancelledAt: Date | null;
     createdAt: Date;
     createdById: CodecTypes['pg/int4@1']['output'] | null;
     customerId: CodecTypes['pg/int4@1']['output'];
@@ -2864,7 +2975,7 @@ export namespace Models {
     legalHold: CodecTypes['pg/bool@1']['output'];
     legalHoldReason: CodecTypes['pg/text@1']['output'] | null;
     notes: CodecTypes['pg/text@1']['output'] | null;
-    number: CodecTypes['pg/text@1']['output'];
+    number: CodecTypes['pg/text@1']['output'] | null;
     shipmentId: CodecTypes['pg/int4@1']['output'];
     status: 'draft' | 'issued' | 'cancelled';
     subtotal: Numeric<14, 2> | null;
@@ -2945,6 +3056,8 @@ export namespace Models {
     amount: Numeric<14, 2>;
     bounceReason: CodecTypes['pg/text@1']['output'] | null;
     bouncedAt: Date | null;
+    cancellationReason: CodecTypes['pg/text@1']['output'] | null;
+    cancelledAt: Date | null;
     chequeBank: CodecTypes['pg/text@1']['output'] | null;
     chequeDate: CodecTypes['pg/date-string@1']['output'] | null;
     chequeNumber: CodecTypes['pg/text@1']['output'] | null;
@@ -3276,6 +3389,7 @@ export declare const models: {
     CreditNoteLine: Models.public_CreditNoteLine;
     CustomsCharge: Models.public_CustomsCharge;
     CustomsEntry: Models.public_CustomsEntry;
+    Dispute: Models.public_Dispute;
     Document: Models.public_Document;
     Expense: Models.public_Expense;
     Invoice: Models.public_Invoice;
@@ -4568,6 +4682,220 @@ type ContractBase = Omit<
                 },
               ];
             };
+            readonly Dispute: {
+              columns: {
+                readonly category: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                };
+                readonly createdAt: {
+                  readonly nativeType: 'timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly typeRef: 'Instant';
+                };
+                readonly expenseId: {
+                  readonly nativeType: 'int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: true;
+                };
+                readonly id: {
+                  readonly nativeType: 'int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'function';
+                    readonly expression: 'autoincrement()';
+                  };
+                };
+                readonly invoiceId: {
+                  readonly nativeType: 'int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: true;
+                };
+                readonly openedAt: {
+                  readonly nativeType: 'timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly typeRef: 'Instant';
+                };
+                readonly openedById: {
+                  readonly nativeType: 'int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: true;
+                };
+                readonly partyId: {
+                  readonly nativeType: 'int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                };
+                readonly reason: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                };
+                readonly resolution: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                };
+                readonly resolvedAt: {
+                  readonly nativeType: 'timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: true;
+                  readonly typeRef: 'Instant';
+                };
+                readonly resolvedById: {
+                  readonly nativeType: 'int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: true;
+                };
+                readonly shipmentId: {
+                  readonly nativeType: 'int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: true;
+                };
+                readonly status: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/text@1', 'open'>;
+                  };
+                };
+                readonly updatedAt: {
+                  readonly nativeType: 'timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly typeRef: 'Instant';
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [];
+              indexes: readonly [
+                {
+                  readonly name: 'Dispute_expenseId_idx_69d413fa';
+                  readonly prefix: 'Dispute_expenseId_idx';
+                  readonly columns: readonly ['expenseId'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'Dispute_invoiceId_idx_d5c4f70e';
+                  readonly prefix: 'Dispute_invoiceId_idx';
+                  readonly columns: readonly ['invoiceId'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'Dispute_openedById_idx_40bfe2c9';
+                  readonly prefix: 'Dispute_openedById_idx';
+                  readonly columns: readonly ['openedById'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'Dispute_partyId_idx_e302b09d';
+                  readonly prefix: 'Dispute_partyId_idx';
+                  readonly columns: readonly ['partyId'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'Dispute_partyId_status_idx_c5b9e51f';
+                  readonly prefix: 'Dispute_partyId_status_idx';
+                  readonly columns: readonly ['partyId', 'status'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'Dispute_resolvedById_idx_fc75edc7';
+                  readonly prefix: 'Dispute_resolvedById_idx';
+                  readonly columns: readonly ['resolvedById'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'Dispute_shipmentId_idx_e3606ec1';
+                  readonly prefix: 'Dispute_shipmentId_idx';
+                  readonly columns: readonly ['shipmentId'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'Dispute';
+                    readonly columns: readonly ['partyId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'Party';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'Dispute';
+                    readonly columns: readonly ['invoiceId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'Invoice';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'Dispute';
+                    readonly columns: readonly ['shipmentId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'Shipment';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'Dispute';
+                    readonly columns: readonly ['expenseId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'Expense';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'Dispute';
+                    readonly columns: readonly ['openedById'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'User';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'Dispute';
+                    readonly columns: readonly ['resolvedById'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'User';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
+            };
             readonly Document: {
               columns: {
                 readonly bookingId: {
@@ -5212,6 +5540,17 @@ type ContractBase = Omit<
             };
             readonly Invoice: {
               columns: {
+                readonly cancellationReason: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                };
+                readonly cancelledAt: {
+                  readonly nativeType: 'timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: true;
+                  readonly typeRef: 'Instant';
+                };
                 readonly createdAt: {
                   readonly nativeType: 'timestamptz';
                   readonly codecId: 'pg/timestamptz-date@1';
@@ -5313,7 +5652,7 @@ type ContractBase = Omit<
                 readonly number: {
                   readonly nativeType: 'text';
                   readonly codecId: 'pg/text@1';
-                  readonly nullable: false;
+                  readonly nullable: true;
                 };
                 readonly shipmentId: {
                   readonly nativeType: 'int4';
@@ -5909,6 +6248,17 @@ type ContractBase = Omit<
                   readonly nullable: true;
                 };
                 readonly bouncedAt: {
+                  readonly nativeType: 'timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: true;
+                  readonly typeRef: 'Instant';
+                };
+                readonly cancellationReason: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                };
+                readonly cancelledAt: {
                   readonly nativeType: 'timestamptz';
                   readonly codecId: 'pg/timestamptz-date@1';
                   readonly nullable: true;
@@ -8151,6 +8501,20 @@ type ContractBase = Omit<
                 'other',
               ];
             };
+            readonly DisputeCategory: {
+              readonly kind: 'valueSet';
+              readonly values: readonly [
+                'billing',
+                'cargo_claim',
+                'customs_query',
+                'service',
+                'other',
+              ];
+            };
+            readonly DisputeStatus: {
+              readonly kind: 'valueSet';
+              readonly values: readonly ['open', 'resolved'];
+            };
             readonly DocumentCategory: {
               readonly kind: 'valueSet';
               readonly values: readonly ['operational', 'financial', 'customs'];
@@ -8357,6 +8721,7 @@ type ContractBase = Omit<
       readonly namespace: 'public' & NamespaceId;
       readonly model: 'CustomsEntry';
     };
+    readonly Dispute: { readonly namespace: 'public' & NamespaceId; readonly model: 'Dispute' };
     readonly Document: { readonly namespace: 'public' & NamespaceId; readonly model: 'Document' };
     readonly Expense: { readonly namespace: 'public' & NamespaceId; readonly model: 'Expense' };
     readonly Invoice: { readonly namespace: 'public' & NamespaceId; readonly model: 'Invoice' };
@@ -9443,6 +9808,171 @@ type ContractBase = Omit<
               };
             };
           };
+          readonly Dispute: {
+            readonly fields: {
+              readonly category: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly createdAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                };
+              };
+              readonly expenseId: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly invoiceId: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly openedAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                };
+              };
+              readonly openedById: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly partyId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly reason: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly resolution: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly resolvedAt: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                };
+              };
+              readonly resolvedById: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly shipmentId: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly status: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly updatedAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                };
+              };
+            };
+            readonly relations: {
+              readonly expense: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Expense';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: true;
+                readonly on: {
+                  readonly localFields: readonly ['expenseId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+              readonly invoice: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Invoice';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: true;
+                readonly on: {
+                  readonly localFields: readonly ['invoiceId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+              readonly openedBy: {
+                readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'User' };
+                readonly cardinality: 'N:1';
+                readonly nullable: true;
+                readonly on: {
+                  readonly localFields: readonly ['openedById'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+              readonly party: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Party';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['partyId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+              readonly resolvedBy: {
+                readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'User' };
+                readonly cardinality: 'N:1';
+                readonly nullable: true;
+                readonly on: {
+                  readonly localFields: readonly ['resolvedById'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+              readonly shipment: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Shipment';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: true;
+                readonly on: {
+                  readonly localFields: readonly ['shipmentId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'Dispute';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly category: { readonly column: 'category' };
+                readonly createdAt: { readonly column: 'createdAt' };
+                readonly expenseId: { readonly column: 'expenseId' };
+                readonly id: { readonly column: 'id' };
+                readonly invoiceId: { readonly column: 'invoiceId' };
+                readonly openedAt: { readonly column: 'openedAt' };
+                readonly openedById: { readonly column: 'openedById' };
+                readonly partyId: { readonly column: 'partyId' };
+                readonly reason: { readonly column: 'reason' };
+                readonly resolution: { readonly column: 'resolution' };
+                readonly resolvedAt: { readonly column: 'resolvedAt' };
+                readonly resolvedById: { readonly column: 'resolvedById' };
+                readonly shipmentId: { readonly column: 'shipmentId' };
+                readonly status: { readonly column: 'status' };
+                readonly updatedAt: { readonly column: 'updatedAt' };
+              };
+            };
+          };
           readonly Document: {
             readonly fields: {
               readonly bookingId: {
@@ -9962,6 +10492,17 @@ type ContractBase = Omit<
           };
           readonly Invoice: {
             readonly fields: {
+              readonly cancellationReason: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly cancelledAt: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                };
+              };
               readonly createdAt: {
                 readonly nullable: false;
                 readonly type: {
@@ -10036,7 +10577,7 @@ type ContractBase = Omit<
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
               readonly number: {
-                readonly nullable: false;
+                readonly nullable: true;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
               readonly shipmentId: {
@@ -10115,6 +10656,8 @@ type ContractBase = Omit<
               readonly table: 'Invoice';
               readonly namespaceId: 'public';
               readonly fields: {
+                readonly cancellationReason: { readonly column: 'cancellationReason' };
+                readonly cancelledAt: { readonly column: 'cancelledAt' };
                 readonly createdAt: { readonly column: 'createdAt' };
                 readonly createdById: { readonly column: 'createdById' };
                 readonly customerId: { readonly column: 'customerId' };
@@ -10517,6 +11060,17 @@ type ContractBase = Omit<
                   readonly codecId: 'pg/timestamptz-date@1';
                 };
               };
+              readonly cancellationReason: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly cancelledAt: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                };
+              };
               readonly chequeBank: {
                 readonly nullable: true;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
@@ -10640,6 +11194,8 @@ type ContractBase = Omit<
                 readonly amount: { readonly column: 'amount' };
                 readonly bounceReason: { readonly column: 'bounceReason' };
                 readonly bouncedAt: { readonly column: 'bouncedAt' };
+                readonly cancellationReason: { readonly column: 'cancellationReason' };
+                readonly cancelledAt: { readonly column: 'cancelledAt' };
                 readonly chequeBank: { readonly column: 'chequeBank' };
                 readonly chequeDate: { readonly column: 'chequeDate' };
                 readonly chequeNumber: { readonly column: 'chequeNumber' };
@@ -12401,6 +12957,23 @@ type ContractBase = Omit<
               { readonly name: 'equipment_shortage'; readonly value: 'equipment_shortage' },
               { readonly name: 'weather'; readonly value: 'weather' },
               { readonly name: 'other'; readonly value: 'other' },
+            ];
+          };
+          readonly DisputeCategory: {
+            readonly codecId: 'pg/text@1';
+            readonly members: readonly [
+              { readonly name: 'billing'; readonly value: 'billing' },
+              { readonly name: 'cargo_claim'; readonly value: 'cargo_claim' },
+              { readonly name: 'customs_query'; readonly value: 'customs_query' },
+              { readonly name: 'service'; readonly value: 'service' },
+              { readonly name: 'other'; readonly value: 'other' },
+            ];
+          };
+          readonly DisputeStatus: {
+            readonly codecId: 'pg/text@1';
+            readonly members: readonly [
+              { readonly name: 'open'; readonly value: 'open' },
+              { readonly name: 'resolved'; readonly value: 'resolved' },
             ];
           };
           readonly DocumentCategory: {

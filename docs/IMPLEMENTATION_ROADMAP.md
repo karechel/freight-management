@@ -134,9 +134,9 @@ Every phase, per the approved plan:
 - **Frontend:** shipment pages go live.
 - **Tests needed:** status and date rules, views, delay and ETA calculation, permissions, browser flows. **Done when:** not stated in the plan; to be agreed before the phase starts.
 
-### Phase 4 — Remaining modules · **Split into parts; Phase 4A built (2026-12-02), awaiting PR**
+### Phase 4 — Remaining modules · **Split into parts; 4A merged (PR #7), 4B built (2026-12-03), awaiting PR**
 
-**Phase 4A — Staff accounts, agents and partners** · **Built and verified 2026-12-02 on `feature/users-partners-phase4a`; not merged.** Order and rules chosen by the repository owner on 2026-12-01 (`CLAUDE.md` §9):
+**Phase 4A — Staff accounts, agents and partners** · **Merged 2026-12-03 (PR #7, `fd5b7a4`).** Order and rules chosen by the repository owner on 2026-12-01 (`CLAUDE.md` §9):
 - **Staff accounts** (`/api/users`, live `/users` pages): admin and management manage staff; only an administrator gives or removes the admin role or changes an administrator's account; nobody changes their own roles or disables themselves; the last active administrator is protected. New staff choose their own password from a one-time link (random token, only its SHA-256 hash stored, single use, 24 hours, resendable; reset links work the same way). Statuses invited, active, disabled; scrypt password hashing (unchanged).
 - **Agents, suppliers, carriers, transporters** (`/api/parties`, live `/agents` pages): `partners.manage` for operations and admin; sales view only. Separate **deactivate** (allowed with ongoing work; blocks only new choices) and **archive** (refused while work or money is outstanding, naming the records; history kept). **Restore** of an archived partner: administrators only (`partners.restore`). Everything audited; nothing deleted.
 - **Schema:** one additive migration, `20261201T1433_add_user_invitations_and_partner_deactivation` (`UserInvitation` table, `Party.deactivatedAt`).
@@ -145,15 +145,24 @@ Every phase, per the approved plan:
 
 **Added to the finance scope (user, 2026-12-02): disputes.** A dispute can be marked on an invoice, a supplier expense or a shipment (cargo claims, customs queries), with a reason, status (open or resolved), who resolved it and when, all audited. Open disputes block archiving the customer or partner, listed in the refusal like other blockers (completes the 2026-12-01 archive rule). Needs a schema change.
 
+**Phase 4B — Receivables and disputes** · **Built and verified 2026-12-03 on `feature/finance-phase4b`; not merged.** Scope and rules chosen by the repository owner on 2026-12-03 (`CLAUDE.md` §9):
+- **Invoices** (`/api/invoices`, live `/finance` and `/finance/invoices/[id]`): a draft is created from a shipment. The first invoice of a shipment is prefilled from the accepted quotation behind its booking; supplementary invoices and clearing-only jobs start empty. A draft is edited freely and gets its `INV-…` number only when issued, so drafts never use up numbers. Issuing freezes the customer's name, KRA PIN and the totals and locks the invoice; the due date defaults to the customer's payment terms. Drafts can be cancelled with a reason; issued invoices cannot.
+- **Credit check at issue:** over the limit, the issuer proceeds (`credit.override`) or stops, with a reason; both are recorded against the invoice. A stop keeps the draft.
+- **Credit notes:** issued at once with a `CN-…` number, for at most what is still owed.
+- **Payments** (`/api/payments`, live `/finance/payments`): cheques and bank transfers only, with a `RCT-…` receipt number. A bank transfer needs the bank reference (recorded once) and counts as cleared; a cheque is cleared or bounced later. Allocations split a payment across the customer's issued invoices, never more than an invoice's balance or the payment (row locks); the rest is customer credit; an allocation can be taken back with a reason. Bounced and cancelled payments stop counting. Reconciled payments cannot bounce or be cancelled.
+- **Disputes** (`/api/disputes`, live `/finance/disputes`, also on invoice and shipment pages): on an issued invoice (with its customer) or a shipment (with its customer, carrier or agent). Finance opens invoice disputes, operations opens shipment disputes, finance, management and admin resolve them. An open dispute blocks archiving the party it is with.
+- **Schema:** one migration, `20261203T1111_add_disputes_and_finance_cancellations` (`Dispute` table; cancellation fields on `Invoice` and `Payment`; `Invoice.number` nullable until issue).
+- **Results:** 208 unit, 241 end-to-end, 70/70 browser checks (details in `CLAUDE.md` §11).
+- **Not covered:** supplier expenses and disputes on them (Phase 4C); KRA eTIMS submission; printing and emailing invoices; bank feeds.
+
+**Phase 4C — Supplier expenses** (decided 2026-12-03, not started): recording, approval, paid status, re-billing on invoice lines, and disputes on expenses.
+
 **Remaining candidates, scope and order still to be agreed:**
 - **Candidates in the plan:**
   - documents with private storage
   - customs
-  - finance (invoices, credit notes, payments, allocations, the credit check at invoicing)
   - tasks and notifications
   - reports
-  - user management
-  - agents, suppliers and transporters through `/api/parties`
 - **Business rules that apply** (`docs/database-design.md` §1): KES only; KRA eTIMS (issued invoices locked, credit notes for corrections); one invoice per shipment; cheque and bank transfer only (**M-Pesa removed from scope** 2026-10-26).
 - **Before starting:** the repository owner agrees the scope and order; this may split into several phases. Private document storage and any KRA iCMS or eTIMS integration need separate decisions; integrations are not authorized.
 

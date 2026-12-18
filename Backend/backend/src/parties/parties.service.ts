@@ -500,6 +500,7 @@ export class PartiesService {
             };
         const outstanding = await this.outstanding(tx, id);
         check.unpaidInvoices = outstanding.unpaidInvoices;
+        check.openDisputes = outstanding.openDisputes;
         if (roles.some(isPartnerRole)) Object.assign(check, outstanding);
         const blockers = archiveBlockers(check);
         if (blockers) throw new ConflictException(blockers);
@@ -577,7 +578,9 @@ export class PartiesService {
   private async outstanding(
     tx: Tx,
     id: number,
-  ): Promise<PartnerOpenWork & { unpaidInvoices: string[] }> {
+  ): Promise<
+    PartnerOpenWork & { unpaidInvoices: string[]; openDisputes: string[] }
+  > {
     const { client } = this.prisma;
     const [row] = await tx.query(
       client.raw.sql`
@@ -630,9 +633,20 @@ export class PartiesService {
               ORDER BY e."incurredOn", e.id)::text
             FROM "Expense" e
             WHERE e."supplierId" = ${id}::int AND e.status <> 'paid'
-          ), '[]') AS "unpaidExpenses"
+          ), '[]') AS "unpaidExpenses",
+          COALESCE((
+            SELECT json_agg(
+              COALESCE(inv.number, s.reference, 'expense ' || d."expenseId"::text)
+                || ' (' || replace(d.category, '_', ' ') || ')'
+              ORDER BY d."openedAt", d.id)::text
+            FROM "Dispute" d
+            LEFT JOIN "Invoice" inv ON inv.id = d."invoiceId"
+            LEFT JOIN "Shipment" s ON s.id = d."shipmentId"
+            WHERE d."partyId" = ${id}::int AND d.status = 'open'
+          ), '[]') AS "openDisputes"
       `
         .returnsRow({
+          openDisputes: 'pg/text@1',
           unpaidInvoices: 'pg/text@1',
           partnerShipments: 'pg/text@1',
           partnerBookings: 'pg/text@1',
@@ -650,6 +664,7 @@ export class PartiesService {
       partnerQuotations: list(row.partnerQuotations),
       transportJobs: list(row.transportJobs),
       unpaidExpenses: list(row.unpaidExpenses),
+      openDisputes: list(row.openDisputes),
     };
   }
 

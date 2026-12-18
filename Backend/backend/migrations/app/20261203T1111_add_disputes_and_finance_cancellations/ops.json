@@ -1,0 +1,903 @@
+[
+  {
+    "id": "table.Dispute",
+    "label": "Create table \"Dispute\"",
+    "summary": "Creates table \"Dispute\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "Dispute"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"Dispute\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"Dispute\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"Dispute\"",
+        "sql": "CREATE TABLE \"public\".\"Dispute\" (\n  \"category\" text NOT NULL,\n  \"createdAt\" timestamptz(3) DEFAULT (now()) NOT NULL,\n  \"expenseId\" int4,\n  \"id\" SERIAL NOT NULL,\n  \"invoiceId\" int4,\n  \"openedAt\" timestamptz(3) DEFAULT (now()) NOT NULL,\n  \"openedById\" int4,\n  \"partyId\" int4 NOT NULL,\n  \"reason\" text NOT NULL,\n  \"resolution\" text,\n  \"resolvedAt\" timestamptz(3),\n  \"resolvedById\" int4,\n  \"shipmentId\" int4,\n  \"status\" text DEFAULT 'open' NOT NULL,\n  \"updatedAt\" timestamptz(3) DEFAULT (now()) NOT NULL,\n  PRIMARY KEY (\"id\"),\n  CONSTRAINT \"Dispute_category_check_b14f8161\" CHECK (\"category\" IN ('billing', 'cargo_claim', 'customs_query', 'service', 'other')),\n  CONSTRAINT \"Dispute_status_check_f6551863\" CHECK (\"status\" IN ('open', 'resolved')),\n  CONSTRAINT \"dispute_open_unresolved_7967961f\" CHECK (status <> 'open' OR (\"resolvedAt\" IS NULL AND resolution IS NULL)),\n  CONSTRAINT \"dispute_reason_required_cf4bb0de\" CHECK (length(btrim(reason)) > 0),\n  CONSTRAINT \"dispute_resolved_fields_11e667d3\" CHECK (status <> 'resolved' OR (\"resolvedAt\" IS NOT NULL AND resolution IS NOT NULL)),\n  CONSTRAINT \"dispute_single_subject_0ea3a7ee\" CHECK (num_nonnulls(\"invoiceId\", \"shipmentId\", \"expenseId\") = 1)\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"Dispute\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"Dispute\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.Invoice.cancellationReason",
+    "label": "Add column \"cancellationReason\" to \"Invoice\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "cancellationReason",
+        "table": "Invoice"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"cancellationReason\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Invoice",
+          "cancellationReason"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"cancellationReason\"",
+        "sql": "ALTER TABLE \"public\".\"Invoice\" ADD COLUMN \"cancellationReason\" text"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"cancellationReason\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Invoice",
+          "cancellationReason"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.Invoice.cancelledAt",
+    "label": "Add column \"cancelledAt\" to \"Invoice\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "cancelledAt",
+        "table": "Invoice"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"cancelledAt\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Invoice",
+          "cancelledAt"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"cancelledAt\"",
+        "sql": "ALTER TABLE \"public\".\"Invoice\" ADD COLUMN \"cancelledAt\" timestamptz(3)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"cancelledAt\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Invoice",
+          "cancelledAt"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.Payment.cancellationReason",
+    "label": "Add column \"cancellationReason\" to \"Payment\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "cancellationReason",
+        "table": "Payment"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"cancellationReason\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Payment",
+          "cancellationReason"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"cancellationReason\"",
+        "sql": "ALTER TABLE \"public\".\"Payment\" ADD COLUMN \"cancellationReason\" text"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"cancellationReason\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Payment",
+          "cancellationReason"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.Payment.cancelledAt",
+    "label": "Add column \"cancelledAt\" to \"Payment\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "cancelledAt",
+        "table": "Payment"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"cancelledAt\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Payment",
+          "cancelledAt"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"cancelledAt\"",
+        "sql": "ALTER TABLE \"public\".\"Payment\" ADD COLUMN \"cancelledAt\" timestamptz(3)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"cancelledAt\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Payment",
+          "cancelledAt"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "alterNullability.dropNotNull.Invoice.number",
+    "label": "Drop NOT NULL on \"Invoice\".\"number\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "number",
+        "table": "Invoice"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"number\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Invoice",
+          "number"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop NOT NULL on \"number\"",
+        "sql": "ALTER TABLE \"public\".\"Invoice\" ALTER COLUMN \"number\" DROP NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"number\" is nullable",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "Invoice",
+          "number",
+          "YES"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.Invoice.invoice_cancelled_fields_cd0f026f",
+    "label": "Add check constraint \"invoice_cancelled_fields_cd0f026f\" on \"Invoice\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "invoice_cancelled_fields_cd0f026f",
+        "table": "Invoice"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"invoice_cancelled_fields_cd0f026f\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "invoice_cancelled_fields_cd0f026f",
+          "public",
+          "\"public\".\"Invoice\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"invoice_cancelled_fields_cd0f026f\"",
+        "sql": "ALTER TABLE \"public\".\"Invoice\" ADD CONSTRAINT \"invoice_cancelled_fields_cd0f026f\" CHECK (status <> 'cancelled' OR (\"cancelledAt\" IS NOT NULL AND \"cancellationReason\" IS NOT NULL))"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"invoice_cancelled_fields_cd0f026f\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "invoice_cancelled_fields_cd0f026f",
+          "public",
+          "\"public\".\"Invoice\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.Invoice.invoice_issued_has_number_f39475b8",
+    "label": "Add check constraint \"invoice_issued_has_number_f39475b8\" on \"Invoice\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "invoice_issued_has_number_f39475b8",
+        "table": "Invoice"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"invoice_issued_has_number_f39475b8\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "invoice_issued_has_number_f39475b8",
+          "public",
+          "\"public\".\"Invoice\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"invoice_issued_has_number_f39475b8\"",
+        "sql": "ALTER TABLE \"public\".\"Invoice\" ADD CONSTRAINT \"invoice_issued_has_number_f39475b8\" CHECK (status <> 'issued' OR number IS NOT NULL)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"invoice_issued_has_number_f39475b8\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "invoice_issued_has_number_f39475b8",
+          "public",
+          "\"public\".\"Invoice\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.Payment.payment_cancelled_fields_cd0f026f",
+    "label": "Add check constraint \"payment_cancelled_fields_cd0f026f\" on \"Payment\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "payment_cancelled_fields_cd0f026f",
+        "table": "Payment"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"payment_cancelled_fields_cd0f026f\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "payment_cancelled_fields_cd0f026f",
+          "public",
+          "\"public\".\"Payment\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"payment_cancelled_fields_cd0f026f\"",
+        "sql": "ALTER TABLE \"public\".\"Payment\" ADD CONSTRAINT \"payment_cancelled_fields_cd0f026f\" CHECK (status <> 'cancelled' OR (\"cancelledAt\" IS NOT NULL AND \"cancellationReason\" IS NOT NULL))"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"payment_cancelled_fields_cd0f026f\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "payment_cancelled_fields_cd0f026f",
+          "public",
+          "\"public\".\"Payment\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.Dispute.Dispute_expenseId_idx_69d413fa",
+    "label": "Create index \"Dispute_expenseId_idx_69d413fa\" on \"Dispute\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "Dispute_expenseId_idx_69d413fa",
+        "table": "Dispute"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"Dispute_expenseId_idx_69d413fa\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"Dispute_expenseId_idx_69d413fa\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"Dispute_expenseId_idx_69d413fa\"",
+        "sql": "CREATE INDEX \"Dispute_expenseId_idx_69d413fa\" ON \"public\".\"Dispute\" (\"expenseId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"Dispute_expenseId_idx_69d413fa\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"Dispute_expenseId_idx_69d413fa\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.Dispute.Dispute_invoiceId_idx_d5c4f70e",
+    "label": "Create index \"Dispute_invoiceId_idx_d5c4f70e\" on \"Dispute\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "Dispute_invoiceId_idx_d5c4f70e",
+        "table": "Dispute"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"Dispute_invoiceId_idx_d5c4f70e\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"Dispute_invoiceId_idx_d5c4f70e\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"Dispute_invoiceId_idx_d5c4f70e\"",
+        "sql": "CREATE INDEX \"Dispute_invoiceId_idx_d5c4f70e\" ON \"public\".\"Dispute\" (\"invoiceId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"Dispute_invoiceId_idx_d5c4f70e\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"Dispute_invoiceId_idx_d5c4f70e\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.Dispute.Dispute_openedById_idx_40bfe2c9",
+    "label": "Create index \"Dispute_openedById_idx_40bfe2c9\" on \"Dispute\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "Dispute_openedById_idx_40bfe2c9",
+        "table": "Dispute"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"Dispute_openedById_idx_40bfe2c9\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"Dispute_openedById_idx_40bfe2c9\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"Dispute_openedById_idx_40bfe2c9\"",
+        "sql": "CREATE INDEX \"Dispute_openedById_idx_40bfe2c9\" ON \"public\".\"Dispute\" (\"openedById\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"Dispute_openedById_idx_40bfe2c9\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"Dispute_openedById_idx_40bfe2c9\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.Dispute.Dispute_partyId_idx_e302b09d",
+    "label": "Create index \"Dispute_partyId_idx_e302b09d\" on \"Dispute\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "Dispute_partyId_idx_e302b09d",
+        "table": "Dispute"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"Dispute_partyId_idx_e302b09d\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"Dispute_partyId_idx_e302b09d\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"Dispute_partyId_idx_e302b09d\"",
+        "sql": "CREATE INDEX \"Dispute_partyId_idx_e302b09d\" ON \"public\".\"Dispute\" (\"partyId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"Dispute_partyId_idx_e302b09d\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"Dispute_partyId_idx_e302b09d\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.Dispute.Dispute_partyId_status_idx_c5b9e51f",
+    "label": "Create index \"Dispute_partyId_status_idx_c5b9e51f\" on \"Dispute\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "Dispute_partyId_status_idx_c5b9e51f",
+        "table": "Dispute"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"Dispute_partyId_status_idx_c5b9e51f\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"Dispute_partyId_status_idx_c5b9e51f\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"Dispute_partyId_status_idx_c5b9e51f\"",
+        "sql": "CREATE INDEX \"Dispute_partyId_status_idx_c5b9e51f\" ON \"public\".\"Dispute\" (\"partyId\", \"status\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"Dispute_partyId_status_idx_c5b9e51f\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"Dispute_partyId_status_idx_c5b9e51f\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.Dispute.Dispute_resolvedById_idx_fc75edc7",
+    "label": "Create index \"Dispute_resolvedById_idx_fc75edc7\" on \"Dispute\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "Dispute_resolvedById_idx_fc75edc7",
+        "table": "Dispute"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"Dispute_resolvedById_idx_fc75edc7\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"Dispute_resolvedById_idx_fc75edc7\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"Dispute_resolvedById_idx_fc75edc7\"",
+        "sql": "CREATE INDEX \"Dispute_resolvedById_idx_fc75edc7\" ON \"public\".\"Dispute\" (\"resolvedById\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"Dispute_resolvedById_idx_fc75edc7\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"Dispute_resolvedById_idx_fc75edc7\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.Dispute.Dispute_shipmentId_idx_e3606ec1",
+    "label": "Create index \"Dispute_shipmentId_idx_e3606ec1\" on \"Dispute\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "Dispute_shipmentId_idx_e3606ec1",
+        "table": "Dispute"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"Dispute_shipmentId_idx_e3606ec1\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"Dispute_shipmentId_idx_e3606ec1\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"Dispute_shipmentId_idx_e3606ec1\"",
+        "sql": "CREATE INDEX \"Dispute_shipmentId_idx_e3606ec1\" ON \"public\".\"Dispute\" (\"shipmentId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"Dispute_shipmentId_idx_e3606ec1\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"Dispute_shipmentId_idx_e3606ec1\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.Dispute.Dispute_partyId_fkey",
+    "label": "Add foreign key \"Dispute_partyId_fkey\" on \"Dispute\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "Dispute_partyId_fkey",
+        "table": "Dispute"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"Dispute_partyId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "Dispute_partyId_fkey",
+          "public",
+          "\"public\".\"Dispute\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"Dispute_partyId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"Dispute\"\nADD CONSTRAINT \"Dispute_partyId_fkey\"\nFOREIGN KEY (\"partyId\")\nREFERENCES \"public\".\"Party\" (\"id\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"Dispute_partyId_fkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "Dispute_partyId_fkey",
+          "public",
+          "\"public\".\"Dispute\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.Dispute.Dispute_invoiceId_fkey",
+    "label": "Add foreign key \"Dispute_invoiceId_fkey\" on \"Dispute\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "Dispute_invoiceId_fkey",
+        "table": "Dispute"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"Dispute_invoiceId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "Dispute_invoiceId_fkey",
+          "public",
+          "\"public\".\"Dispute\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"Dispute_invoiceId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"Dispute\"\nADD CONSTRAINT \"Dispute_invoiceId_fkey\"\nFOREIGN KEY (\"invoiceId\")\nREFERENCES \"public\".\"Invoice\" (\"id\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"Dispute_invoiceId_fkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "Dispute_invoiceId_fkey",
+          "public",
+          "\"public\".\"Dispute\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.Dispute.Dispute_shipmentId_fkey",
+    "label": "Add foreign key \"Dispute_shipmentId_fkey\" on \"Dispute\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "Dispute_shipmentId_fkey",
+        "table": "Dispute"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"Dispute_shipmentId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "Dispute_shipmentId_fkey",
+          "public",
+          "\"public\".\"Dispute\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"Dispute_shipmentId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"Dispute\"\nADD CONSTRAINT \"Dispute_shipmentId_fkey\"\nFOREIGN KEY (\"shipmentId\")\nREFERENCES \"public\".\"Shipment\" (\"id\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"Dispute_shipmentId_fkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "Dispute_shipmentId_fkey",
+          "public",
+          "\"public\".\"Dispute\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.Dispute.Dispute_expenseId_fkey",
+    "label": "Add foreign key \"Dispute_expenseId_fkey\" on \"Dispute\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "Dispute_expenseId_fkey",
+        "table": "Dispute"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"Dispute_expenseId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "Dispute_expenseId_fkey",
+          "public",
+          "\"public\".\"Dispute\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"Dispute_expenseId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"Dispute\"\nADD CONSTRAINT \"Dispute_expenseId_fkey\"\nFOREIGN KEY (\"expenseId\")\nREFERENCES \"public\".\"Expense\" (\"id\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"Dispute_expenseId_fkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "Dispute_expenseId_fkey",
+          "public",
+          "\"public\".\"Dispute\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.Dispute.Dispute_openedById_fkey",
+    "label": "Add foreign key \"Dispute_openedById_fkey\" on \"Dispute\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "Dispute_openedById_fkey",
+        "table": "Dispute"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"Dispute_openedById_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "Dispute_openedById_fkey",
+          "public",
+          "\"public\".\"Dispute\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"Dispute_openedById_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"Dispute\"\nADD CONSTRAINT \"Dispute_openedById_fkey\"\nFOREIGN KEY (\"openedById\")\nREFERENCES \"public\".\"User\" (\"id\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"Dispute_openedById_fkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "Dispute_openedById_fkey",
+          "public",
+          "\"public\".\"Dispute\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.Dispute.Dispute_resolvedById_fkey",
+    "label": "Add foreign key \"Dispute_resolvedById_fkey\" on \"Dispute\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "Dispute_resolvedById_fkey",
+        "table": "Dispute"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"Dispute_resolvedById_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "Dispute_resolvedById_fkey",
+          "public",
+          "\"public\".\"Dispute\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"Dispute_resolvedById_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"Dispute\"\nADD CONSTRAINT \"Dispute_resolvedById_fkey\"\nFOREIGN KEY (\"resolvedById\")\nREFERENCES \"public\".\"User\" (\"id\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"Dispute_resolvedById_fkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "Dispute_resolvedById_fkey",
+          "public",
+          "\"public\".\"Dispute\""
+        ]
+      }
+    ]
+  }
+]

@@ -1,6 +1,6 @@
 # Database design — freight management
 
-Status: **implemented** in `Backend/backend/src/prisma/contract.prisma` and the migration `Backend/backend/migrations/app/20261026T1926_freight_core_schema/` (branch `feature/database-schema`). Approved by the repository owner on 2026-10-26. Applied to the repository owner's local database only. `20261103T1857_add_reference_format` added the `ReferenceFormat` table on 2026-11-03 (backend Phase 0). `20261201T1433_add_user_invitations_and_partner_deactivation` (Phase 4A, 2026-12-01, additive: the `UserInvitation` table and `Party.deactivatedAt`) was applied to the development database on the machine with Git identity PPSOne-02 and to its `*_test` database. Only sign-in and reference formats have API endpoints so far; the business tables get theirs in later phases. Reference data is seeded by `npm run db:seed` (§8).
+Status: **implemented** in `Backend/backend/src/prisma/contract.prisma` and the migration `Backend/backend/migrations/app/20261026T1926_freight_core_schema/` (branch `feature/database-schema`). Approved by the repository owner on 2026-10-26. Applied to the repository owner's local database only. `20261103T1857_add_reference_format` added the `ReferenceFormat` table on 2026-11-03 (backend Phase 0). `20261201T1433_add_user_invitations_and_partner_deactivation` (Phase 4A, 2026-12-01, additive: the `UserInvitation` table and `Party.deactivatedAt`) was applied to the development database on the machine with Git identity PPSOne-02 and to its `*_test` database. `20261203T1111_add_disputes_and_finance_cancellations` (Phase 4B, 2026-12-03: the `Dispute` table, cancellation fields on `Invoice` and `Payment`, and `Invoice.number` nullable until issue; 21 additive operations and one widening) was applied to the same two databases. Only sign-in and reference formats have API endpoints so far; the business tables get theirs in later phases. Reference data is seeded by `npm run db:seed` (§8).
 
 The activity log in the root `CLAUDE.md` (LOG-20261026-2215-database-schema) records how this was built and checked.
 
@@ -74,6 +74,7 @@ The activity log in the root `CLAUDE.md` (LOG-20261026-2215-database-schema) rec
 | | `Payment` | Cheques and bank transfers, with clearing/bounce status and reconciliation. |
 | | `PaymentAllocation` | Splits a payment across invoices (partial payments). |
 | | `Expense` | Supplier costs per shipment / truck / customs charge; approval; optional link to the invoice line that re-bills it. |
+| | `Dispute` | A disagreement with a party (customer, carrier, agent) on exactly one invoice, shipment or expense: category, reason, open or resolved (who, when, resolution). An open dispute blocks archiving that party. Added 2026-12-03 (Phase 4B). `Invoice` and `Payment` gained `cancelledAt` and `cancellationReason`, and `Invoice.number` is given at issue. |
 | | `CreditCheck` | Every credit-limit decision (proceed/blocked) with user, time and reason. |
 
 The full column list is in `contract.prisma`; the generated SQL is in the migration package (`prisma migration show 20261026T1926_freight_core_schema`).
@@ -119,7 +120,7 @@ erDiagram
 
 ## 5. Not built yet (deliberately deferred)
 
-- Backend enforcement still to come: allocation and credit-limit services, and using the `credit.override` permission (Phase 2 onward). Sign-in, the permission guard, number generation and audit logging exist (Phase 0).
+- Backend enforcement: the credit-limit check and `credit.override` (bookings, Phase 2; invoice issue, Phase 4B) and allocation limits under row locks (Phase 4B) are built. Sign-in, the permission guard, number generation and audit logging exist (Phase 0). Supplier expenses have no service yet (Phase 4C).
 - Deferred tables: quotation revisions, document versions, cost estimates (the frontend's `CostEstimate`), agent routes (`AgentRoute`), portals, notifications, warehouse, eTIMS integration logs.
 
 ## 6. Starting permission matrix (adjustable data, not code)
@@ -138,6 +139,8 @@ Credit-limit override (`credit.override`): finance, management, admin.
 Customer account status (`parties.status.manage`): management, admin. Payment terms and credit limits (`parties.billing.manage`): finance, management, admin.
 
 Phase 4A (repository owner, 2026-12-01): staff accounts (`users.manage`): admin, management (granted to management once by the setup seed's `ADDED_GRANTS`, recorded in the audit log as `SetupGrant`, so a later removal stays removed); only an administrator gives or removes the admin role, which the service enforces. Agents, suppliers, carriers and transporters (`partners.manage`): operations, admin; restoring an archived partner (`partners.restore`): admin only.
+
+Phase 4B (repository owner, 2026-12-03): opening disputes on invoices (`disputes.invoice.open`): finance, admin; on shipments (`disputes.shipment.open`): operations, admin; resolving disputes (`disputes.resolve`): finance, management, admin. Invoices and payments use the existing `invoices.*` and `payments.*` permissions.
 
 ## 7. Differences from the current frontend demo types (`Frontend/frontend/lib/types.ts`)
 
@@ -163,7 +166,7 @@ npx prisma db migrate --advance-ref db  # apply pending migrations (one transact
 npx prisma db verify                    # confirm
 ```
 
-A fresh, empty database runs all four packages: `20261026T1925_baseline` (the original `User` table), `20261026T1926_freight_core_schema`, `20261103T1857_add_reference_format` and (since 2026-12-01) `20261201T1433_add_user_invitations_and_partner_deactivation`; the test database proved this path on 2026-11-03. A database already migrated to `20261103T1857` runs only the new package (7 additive operations), as the development database did on 2026-12-01. A database already at an earlier contract runs only the later packages. A database created some other way, for example with `db update`, may report a marker mismatch. Check `db verify` before applying anything, and never reset a database you have not confirmed is disposable.
+A fresh, empty database runs all four packages: `20261026T1925_baseline` (the original `User` table), `20261026T1926_freight_core_schema`, `20261103T1857_add_reference_format`, (since 2026-12-01) `20261201T1433_add_user_invitations_and_partner_deactivation` and (since 2026-12-03) `20261203T1111_add_disputes_and_finance_cancellations`; the test database proved this path on 2026-11-03. A database already migrated to `20261103T1857` runs only the newer packages (7 additive operations, then 22), as the development database did on 2026-12-01 and 2026-12-03. A database already at an earlier contract runs only the later packages. A database created some other way, for example with `db update`, may report a marker mismatch. Check `db verify` before applying anything, and never reset a database you have not confirmed is disposable.
 
 **Changing the schema later:** edit `contract.prisma` → `npx prisma contract emit` → `npx prisma migration plan --name <snake_case_name>` → review it with `npx prisma migration show <dir>` and `npx prisma migration check` → `npx prisma db migrate --advance-ref db` → commit the contract, the generated `contract.json`/`contract.d.ts`, the new migration folders, the new snapshot and `migrations/app/refs/db.json` together. Never edit `contract.json`, `contract.d.ts`, `ops.json` or `migration.json` by hand. If `migration.ts` must be edited (for example to fill a `placeholder`), re-emit it with `node migrations/app/<dir>/migration.ts`. `db update` is only for throwaway experiments because it leaves no migration history.
 

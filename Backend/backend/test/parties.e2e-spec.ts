@@ -788,9 +788,11 @@ describe('Customers and contacts (e2e)', () => {
         run(db.raw.sql`
           INSERT INTO "Invoice"
             (number, "shipmentId", "customerId", status, "issueDate", "dueDate", "customerName",
-             subtotal, "taxTotal", total, "issuedAt")
+             subtotal, "taxTotal", total, "issuedAt", "cancelledAt", "cancellationReason")
           VALUES (${number}, ${shipment!.id}::int, ${party}::int, ${status}, '2020-01-01'::date,
-             ${dueDate}::date, 'Figures Ltd', ${total}::numeric, 0, ${total}::numeric, now())
+             ${dueDate}::date, 'Figures Ltd', ${total}::numeric, 0, ${total}::numeric, now(),
+             CASE WHEN ${status}::text = 'cancelled' THEN now() END,
+             CASE WHEN ${status}::text = 'cancelled' THEN 'Fictional' END)
         `);
       // Decimal values that floats cannot add exactly: 0.10 + 0.20 is not 0.30 in JavaScript.
       await addInvoice('FIG-I1', 'issued', '100.10', '2020-02-01'); // Overdue, part paid.
@@ -826,8 +828,10 @@ describe('Customers and contacts (e2e)', () => {
       ) => {
         await run(db.raw.sql`
           INSERT INTO "Payment"
-            (reference, "customerId", method, amount, "receivedAt", status, "bouncedAt", "clearedAt")
-          VALUES (${reference}, ${id}::int, 'bank_transfer', ${amount}::numeric, now(), ${status}, now(), now())
+            (reference, "customerId", method, amount, "receivedAt", status, "bouncedAt", "clearedAt",
+             "cancelledAt", "cancellationReason")
+          VALUES (${reference}, ${id}::int, 'bank_transfer', ${amount}::numeric, now(), ${status}, now(), now(),
+             now(), CASE WHEN ${status}::text = 'cancelled' THEN 'Fictional' END)
         `);
         const payment = await db.orm.public.Payment.where({
           reference,

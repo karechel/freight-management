@@ -314,6 +314,21 @@ enum InvitationPurpose {
   reset = "reset"
 }
 
+enum DisputeStatus {
+  @@type("pg/text@1")
+  open     = "open"
+  resolved = "resolved"
+}
+
+enum DisputeCategory {
+  @@type("pg/text@1")
+  billing       = "billing"
+  cargo_claim   = "cargo_claim"
+  customs_query = "customs_query"
+  service       = "service"
+  other         = "other"
+}
+
 // ---------------------------------------------------------------------------
 // Access control and audit
 // ---------------------------------------------------------------------------
@@ -939,7 +954,8 @@ model CustomsCharge {
 // part_paid / paid / overdue are derived from allocations, credit notes and dueDate.
 model Invoice {
   id               Int                @id @default(autoincrement())
-  number           String             @unique
+  // Given when the invoice is issued (Phase 4B, 2026-12-03), so drafts never use up numbers.
+  number           String?            @unique
   shipmentId       Int
   shipment         Shipment           @relation(fields: [shipmentId], references: [id])
   customerId       Int
@@ -961,6 +977,9 @@ model Invoice {
   issuedAt         Instant?
   issuedById       Int?
   issuedBy         User?              @relation("InvoiceIssuer", fields: [issuedById], references: [id])
+  // Only drafts are cancelled; an issued invoice is corrected with a credit note.
+  cancelledAt        Instant?
+  cancellationReason String?
   createdById      Int?
   createdBy        User?              @relation("InvoiceCreator", fields: [createdById], references: [id])
   createdAt        Instant            @default(now())
@@ -968,6 +987,8 @@ model Invoice {
 
   @@index([shipmentId])
   @@index([customerId, status, dueDate])
+  @@check(expression: "status <> 'issued' OR number IS NOT NULL", name: "invoice_issued_has_number")
+  @@check(expression: "status <> 'cancelled' OR (\"cancelledAt\" IS NOT NULL AND \"cancellationReason\" IS NOT NULL)", name: "invoice_cancelled_fields")
   @@check(expression: "status <> 'issued' OR (\"issueDate\" IS NOT NULL AND \"dueDate\" IS NOT NULL AND \"customerName\" IS NOT NULL AND subtotal IS NOT NULL AND \"taxTotal\" IS NOT NULL AND total IS NOT NULL AND \"issuedAt\" IS NOT NULL)", name: "invoice_issued_fields")
   @@check(expression: "\"dueDate\" IS NULL OR \"issueDate\" IS NULL OR \"dueDate\" >= \"issueDate\"", name: "invoice_due_after_issue")
   @@check(expression: "total IS NULL OR (subtotal >= 0 AND \"taxTotal\" >= 0 AND total = subtotal + \"taxTotal\")", name: "invoice_totals_consistent")
@@ -1056,6 +1077,9 @@ model Payment {
   reconciledAt      Instant?
   reconciledById    Int?
   reconciledBy      User?         @relation("PaymentReconciler", fields: [reconciledById], references: [id])
+  // A payment recorded in error is cancelled, never deleted.
+  cancelledAt        Instant?
+  cancellationReason String?
   notes             String?
   recordedById      Int?
   recordedBy        User?         @relation("PaymentRecorder", fields: [recordedById], references: [id])
@@ -1069,6 +1093,7 @@ model Payment {
   @@check(expression: "method <> 'cheque' OR (\"chequeNumber\" IS NOT NULL AND \"chequeBank\" IS NOT NULL)", name: "payment_cheque_details")
   @@check(expression: "status <> 'bounced' OR \"bouncedAt\" IS NOT NULL", name: "payment_bounced_has_time")
   @@check(expression: "status <> 'cleared' OR \"clearedAt\" IS NOT NULL", name: "payment_cleared_has_time")
+  @@check(expression: "status <> 'cancelled' OR (\"cancelledAt\" IS NOT NULL AND \"cancellationReason\" IS NOT NULL)", name: "payment_cancelled_fields")
 }
 
 // Allocation totals (per payment and per invoice) are enforced by the service under a row lock.
@@ -1152,4 +1177,40 @@ model CreditCheck {
   @@index([customerId, decidedAt])
   @@check(expression: "length(btrim(reason)) > 0", name: "credit_check_reason_required")
   @@check(expression: "num_nonnulls(\"bookingId\", \"invoiceId\") <= 1", name: "credit_check_single_subject")
+}
+
+// A disagreement with a customer or partner (Phase 4B, repository owner, 2026-12-02/03), raised on
+// exactly one invoice, shipment (cargo claims, customs queries) or, from Phase 4C, supplier expense.
+// `party` is who the dispute is with; while it is open, that party cannot be archived.
+model Dispute {
+  id           Int             @id @default(autoincrement())
+  partyId      Int
+  party        Party           @relation(fields: [partyId], references: [id])
+  invoiceId    Int?
+  invoice      Invoice?        @relation(fields: [invoiceId], references: [id])
+  shipmentId   Int?
+  shipment     Shipment?       @relation(fields: [shipmentId], references: [id])
+  expenseId    Int?
+  expense      Expense?        @relation(fields: [expenseId], references: [id])
+  category     DisputeCategory
+  reason       String
+  status       DisputeStatus   @default(open)
+  openedById   Int?
+  openedBy     User?           @relation("DisputeOpener", fields: [openedById], references: [id])
+  openedAt     Instant         @default(now())
+  resolvedAt   Instant?
+  resolvedById Int?
+  resolvedBy   User?           @relation("DisputeResolver", fields: [resolvedById], references: [id])
+  resolution   String?
+  createdAt    Instant         @default(now())
+  updatedAt    Instant         @default(now())
+
+  @@index([partyId, status])
+  @@index([invoiceId])
+  @@index([shipmentId])
+  @@index([expenseId])
+  @@check(expression: "num_nonnulls(\"invoiceId\", \"shipmentId\", \"expenseId\") = 1", name: "dispute_single_subject")
+  @@check(expression: "length(btrim(reason)) > 0", name: "dispute_reason_required")
+  @@check(expression: "status <> 'resolved' OR (\"resolvedAt\" IS NOT NULL AND resolution IS NOT NULL)", name: "dispute_resolved_fields")
+  @@check(expression: "status <> 'open' OR (\"resolvedAt\" IS NULL AND resolution IS NULL)", name: "dispute_open_unresolved")
 }

@@ -49,6 +49,8 @@ export interface OpenWork {
   acceptedQuotations: string[];
   /** Issued invoices with a balance still to pay (Phase 4A, 2026-12-01). */
   unpaidInvoices?: string[];
+  /** Open disputes with this party (Phase 4B, 2026-12-03), e.g. "INV-2612-0001 (billing)". */
+  openDisputes?: string[];
 }
 
 /**
@@ -77,13 +79,13 @@ const CUSTOMER_MESSAGE =
   'This customer has open work, so they cannot be archived yet. Deliver the shipments, complete or cancel the bookings, decline or let the open quotations expire, and convert or decline the accepted quotations first.';
 
 const GENERAL_MESSAGE =
-  'This record has open work or unpaid amounts, so it cannot be archived yet. Resolve the records listed below first: deliver or reassign the shipments, complete or cancel the bookings and transport jobs, close the quotations, and settle the unpaid invoices and supplier expenses. To stop it being chosen for new work meanwhile, deactivate it instead.';
+  'This record has open work, unpaid amounts or open disputes, so it cannot be archived yet. Resolve the records listed below first: deliver or reassign the shipments, complete or cancel the bookings and transport jobs, close the quotations, settle the unpaid invoices and supplier expenses, and resolve the open disputes. To stop it being chosen for new work meanwhile, deactivate it instead.';
 
 /**
  * Archiving is refused while a party has open work (repository owner, 2026-11-26) or, since
  * Phase 4A (2026-12-01), outstanding money: unpaid issued invoices, and for partners unpaid
- * supplier expenses. Returns the refusal, naming the records, or null when the party can be
- * archived. Disputes are not recorded in the system yet, so they cannot be checked.
+ * supplier expenses; since Phase 4B (2026-12-03), also open disputes with the party. Returns the
+ * refusal, naming the records, or null when the party can be archived.
  */
 export function archiveBlockers(open: ArchiveCheck): {
   message: string;
@@ -123,6 +125,7 @@ export function archiveBlockers(open: ArchiveCheck): {
       open.transportJobs ?? [],
     ],
     ['unpaidExpenses', 'unpaid supplier expense{s}', open.unpaidExpenses ?? []],
+    ['openDisputes', 'open dispute{s}', open.openDisputes ?? []],
   ] as const;
   const describe = ([field, label, references]: readonly [
     string,
