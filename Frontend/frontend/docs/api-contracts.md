@@ -86,6 +86,34 @@ All `/api/users` routes need `users.manage` (admin and management). Only an admi
 
 **Links:** 32 random bytes (`crypto.randomBytes`, base64url, 43 characters), shown once in the response; only a SHA-256 hash is stored (`UserInvitation`). They expire after 24 hours. The frontend builds `/account/setup#<token>`; the token after `#` is never sent to a server by the browser.
 
+## Implemented (Phase 4B: invoices, credit notes, payments and disputes, covered by the backend's end-to-end tests)
+
+Money is exact decimal text ("1160.00"), KES only. Invoices and payments are addressed by id (a draft has no number until issued). Live pages: `/finance`, `/finance/invoices/[id]`, `/finance/payments`, `/finance/payments/new`, `/finance/payments/[id]`, `/finance/disputes`; the live shipment page shows the shipment's invoices and disputes.
+
+| Method | Path | Permission | Request | Response |
+|---|---|---|---|---|
+| GET | `/api/invoices` | `invoices.view` | Query: `state` (`draft`, `cancelled`, `unpaid`, `part_paid`, `paid`, `overdue`, or `outstanding` = unpaid, part paid or overdue), `customerId`, `shipment` (reference), `q`, `limit`, `offset` | `{ items, total }`, newest first |
+| GET | `/api/invoices/:id` | `invoices.view` | | Detail (below). 404 if unknown |
+| POST | `/api/invoices` | `invoices.manage` | `{ shipmentReference, notes? }` | 201: a draft. The first invoice of a shipment copies the accepted quotation's lines; later ones (supplementary) start empty. 409 for an archived customer |
+| PATCH | `/api/invoices/:id` | `invoices.manage` | `{ lines?, notes? }`; lines replace all: `{ chargeTypeId?, description, quantity, unitPrice, taxCategory?, taxRate, isDisbursement? }` | The invoice. 409 unless draft |
+| POST | `/api/invoices/:id/issue` | `invoices.manage` | `{ issueDate?, dueDate?, creditDecision?: { decision: 'proceed' \| 'blocked', reason } }` | The issued invoice (number, frozen customer name, KRA PIN, totals). Defaults: today; due date = issue date + payment terms. 409 credit warning with `details[0]` `{ field: 'creditDecision', exposure, creditLimit, attemptedAmount, canOverride }`; after `blocked`, 409 with `decision: 'blocked'` and the invoice stays a draft. 403 to proceed without `credit.override` |
+| POST | `/api/invoices/:id/cancel` | `invoices.manage` | `{ reason }` | Drafts only; 409 for an issued invoice |
+| POST | `/api/invoices/:id/credit-notes` | `invoices.manage` | `{ reason, issueDate?, lines: [{ description, quantity, unitPrice, taxCategory?, taxRate, invoiceLineId? }] }` | 201: the invoice. The note is issued at once with a `CN-…` number; total at most the balance (400 otherwise) |
+| GET | `/api/payments` | `payments.view` | Query: `customerId`, `status`, `method`, `unallocated=yes`, `reconciled=no`, `q` | `{ items, total }` |
+| GET | `/api/payments/:id` | `payments.view` | | The payment with allocations |
+| POST | `/api/payments` | `payments.manage` | `{ customerId, method: 'cheque' \| 'bank_transfer', amount, receivedAt, externalReference?, chequeNumber?, chequeBank?, chequeDate?, notes?, allocations?: [{ invoiceId, amount }] }` | 201 with a `RCT-…` reference. Bank transfers need `externalReference` (409 if already recorded) and are `cleared`; cheques need number and bank and start `received` |
+| POST | `/api/payments/:id/allocations` | `payments.manage` | `{ allocations: [{ invoiceId, amount }] }` | The payment. 400 with `allocations.N.*` details: invoice not issued, another customer's, over its balance, or over what is left of the payment |
+| POST | `/api/payments/:id/allocations/:allocationId/remove` | `payments.manage` | `{ reason }` | The payment; the amount becomes customer credit |
+| POST | `/api/payments/:id/clear`, `/bounce`, `/cancel`, `/reconcile` | `payments.manage` | `clear`: `{ clearedAt? }`; `bounce`: `{ reason, bouncedAt? }`; `cancel`: `{ reason }` | The payment. Cheques only for clear and bounce; reconciled payments cannot bounce or be cancelled; bounced and cancelled ones never change (409) |
+| GET | `/api/disputes` | `invoices.view` and/or `shipments.view` (each shows its own kind) | Query: `status` (`open`, `resolved`), `subject` (`invoice`, `shipment`), `partyId`, `invoiceId`, `shipment` | `{ items, total }`, open first. 403 with neither permission |
+| GET | `/api/disputes/:id` | As above | | The dispute |
+| POST | `/api/disputes` | `disputes.invoice.open` (finance, admin) or `disputes.shipment.open` (operations, admin) | `{ invoiceId }` or `{ shipmentReference }`, plus `{ partyId?, category?, reason }`. Categories: `billing`, `cargo_claim`, `customs_query`, `service`, `other` (default `billing` for invoices, required for shipments) | 201. Invoice disputes are with the customer and need an issued invoice; shipment disputes with its customer, carrier or agent. 409 for an archived party |
+| POST | `/api/disputes/:id/resolve` | `disputes.resolve` (finance, management, admin) | `{ resolution }` | The dispute. 409 if already resolved |
+
+**Invoice list fields:** `id`, `number`, `status` (stored), `state` (derived), `shipment`, `customer`, `issueDate`, `dueDate`, `subtotal`, `tax`, `total`, `credited`, `paid`, `balance`, `openDisputes`. **Detail adds:** `customerName`, `customerKraPin` (as issued), `customerTermsDays`, `notes`, `supplementary`, `otherInvoices`, `booking { reference, shipmentCount, quotation }`, `etims`, `lines` (with `amounts`), `creditNotes`, `allocations` (only with `payments.view`), `creditChecks` (only with `parties.billing.view`), `disputes`.
+
+**Archiving (Phase 4A rule, completed):** `POST /api/parties/:id/archive` is also refused while the party has an open dispute, listed under `openDisputes`, e.g. `1 open dispute: INV-2612-0001 (billing).`
+
 ## Implemented (Phase 2: quotations and bookings, covered by the backend's end-to-end tests)
 
 Pages read these on the server with `lib/api/server.ts` and change them through `lib/api/browser.ts`. Types: `lib/live-quotations.ts`.
@@ -157,8 +185,8 @@ Quotations and bookings are addressed by their reference (for example `/api/quot
 | `getDocuments(ref?)` | `GET /documents?shipment=` | `ShipmentDocument[]` (metadata only) |
 | `getQuotations()` | `GET /api/quotations` (implemented, Phase 2; the live pages call it directly and demo pages still use demo data here) | `Quotation[]` |
 | `getParties(type?)` | `GET /api/parties?role=` (implemented; agents, carriers and demo forms still use demo data here) | `Party[]` |
-| `getInvoices(ref?)` | `GET /invoices?shipment=` | `Invoice[]` |
-| `getPayments()` | `GET /payments` | `Payment[]` |
+| `getInvoices(ref?)` | `GET /api/invoices?shipment=` (implemented, Phase 4B; the live finance and shipment pages call it directly, demo pages still use demo data here) | `Invoice[]` |
+| `getPayments()` | `GET /api/payments` (implemented, Phase 4B, as above) | `Payment[]` |
 | `getExpenses(ref?)` | `GET /expenses?shipment=` | `Expense[]` |
 | `getRecentActivity()` | `GET /activity?limit=` | `ActivityItem[]` |
 | `getTasks()` | `GET /tasks?status=&assignee=&due_before=` | `Task[]` (see Notifications and tasks below) |

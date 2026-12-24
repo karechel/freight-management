@@ -540,7 +540,18 @@ function ContainersCard({ shipment: s, canManage }: { shipment: LiveShipment; ca
 
 // --- Page -----------------------------------------------------------------------------------
 
-export function LiveShipmentDetail({ shipment: s, canManage, staff }: { shipment: LiveShipment; canManage: boolean; staff: PersonRef[] }) {
+export function LiveShipmentDetail({
+  shipment: s,
+  canManage,
+  staff,
+  finance,
+}: {
+  shipment: LiveShipment;
+  canManage: boolean;
+  staff: PersonRef[];
+  /** Billing and disputes (Phase 4B), rendered by the page. */
+  finance?: React.ReactNode;
+}) {
   const display = toDisplayShipment(s);
   const weight = trimQuantity(s.grossWeightKg);
   const volume = trimQuantity(s.volumeCbm);
@@ -667,8 +678,9 @@ export function LiveShipmentDetail({ shipment: s, canManage, staff }: { shipment
               )}
             </CardBody>
           </Card>
-          <PendingNotice title="Documents and invoicing come next">
-            Documents, customs work and invoices for live shipments arrive in a later phase. Their demo pages still use demo data.
+          {finance}
+          <PendingNotice title="Documents and customs come next">
+            Documents and customs work for live shipments arrive in a later phase. Their demo pages still use demo data.
           </PendingNotice>
         </div>
       </div>

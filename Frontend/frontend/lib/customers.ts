@@ -130,7 +130,9 @@ export const isLivePage = (pathname: string) =>
   // and the account setup page.
   /^\/agents(\/new|\/[1-9]\d{0,9}(\/edit)?)?\/?$/.test(pathname) ||
   /^\/users(\/.*)?$/.test(pathname) ||
-  /^\/account\/setup\/?$/.test(pathname);
+  /^\/account\/setup\/?$/.test(pathname) ||
+  // Phase 4B: invoices, payments and disputes.
+  /^\/finance(\/.*)?$/.test(pathname);
 
 export const customerLocation =(customer: Pick<Customer, 'city' | 'country'>) =>
   [customer.city, customer.country].filter(Boolean).join(', ');

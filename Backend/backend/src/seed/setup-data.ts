@@ -44,6 +44,12 @@ export const PERMISSIONS: Record<string, string> = {
   'invoices.manage': 'Create and issue invoices and credit notes',
   'payments.view': 'View payments and financial records',
   'payments.manage': 'Record and reconcile payments',
+  // Phase 4B (repository owner, 2026-12-03): finance opens invoice disputes, operations opens
+  // shipment disputes; finance, management and admin resolve them.
+  'disputes.invoice.open': 'Open disputes on invoices',
+  'disputes.shipment.open':
+    'Open disputes on shipments (cargo claims, customs queries)',
+  'disputes.resolve': 'Resolve disputes',
   'charges.view': 'View charges relevant to a job',
   'transactions.approve': 'Approve transactions',
   'reports.view': 'View reports',
@@ -69,6 +75,8 @@ export const ROLE_PERMISSIONS: Record<RoleCode, string[]> = {
     'invoices.manage',
     'payments.view',
     'payments.manage',
+    'disputes.invoice.open',
+    'disputes.resolve',
     'charges.view',
     'reports.view',
   ],
@@ -81,6 +89,7 @@ export const ROLE_PERMISSIONS: Record<RoleCode, string[]> = {
     'customs.view',
     'customs.manage',
     'invoices.view',
+    'disputes.shipment.open',
     'charges.view',
   ],
   sales: [
@@ -102,6 +111,7 @@ export const ROLE_PERMISSIONS: Record<RoleCode, string[]> = {
     'customs.view',
     'invoices.view',
     'payments.view',
+    'disputes.resolve',
     'charges.view',
     'transactions.approve',
     'reports.view',

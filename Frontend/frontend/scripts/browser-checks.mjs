@@ -1148,6 +1148,221 @@ await step('partners and staff pages fit a 390 px phone screen', async () => {
   await send('Emulation.clearDeviceMetricsOverride');
 });
 
+// ---------------------------------------------------------------------------------------------
+// Phase 4B (2026-12-03): invoices, credit notes, payments and allocations, disputes.
+// ---------------------------------------------------------------------------------------------
+let financeCustomer;
+let financeShipment;
+let financeInvoice;
+let financeNumber;
+
+const newFinanceShipment = async (customerId, extra = {}) => {
+  const r = await api('POST', '/api/backend/shipments', {
+    customerId, mode: 'road', direction: 'import', origin: 'Mombasa', destination: 'Nairobi ICD',
+    cargoDescription: 'Finance browser check', eta: new Date(Date.now() + 3 * 86_400_000).toISOString(), ...extra,
+  });
+  expect(r.status === 201, `shipment ${r.status}`);
+  return r.body.reference;
+};
+/** Issues an invoice as finance for a new shipment (created by the administrator: finance cannot). */
+const issuedViaApi = async (customerId, unitPrice) => {
+  await signOut();
+  await signIn(ADMIN.email, ADMIN.password);
+  const shipmentRef = await newFinanceShipment(customerId);
+  await signOut();
+  await signIn(FINANCE, DEMO);
+  const draft = await api('POST', '/api/backend/invoices', { shipmentReference: shipmentRef });
+  await api('PATCH', `/api/backend/invoices/${draft.body.id}`, {
+    lines: [{ description: 'Clearing fee', quantity: '1', unitPrice, taxRate: '16' }],
+  });
+  const issued = await api('POST', `/api/backend/invoices/${draft.body.id}/issue`, {});
+  expect(issued.status === 200, `issue ${issued.status}`);
+  return issued.body;
+};
+
+await step('finance creates a draft invoice from a shipment, adds a line and issues it', async () => {
+  await signOut();
+  await signIn(ADMIN.email, ADMIN.password);
+  financeCustomer = (await api('POST', '/api/backend/parties', {
+    name: `Finance Browser Traders ${stamp}`, roles: ['customer'], paymentTermsDays: 30,
+  })).body.id;
+  financeShipment = await newFinanceShipment(financeCustomer);
+  await signOut();
+  await signIn(FINANCE, DEMO);
+  await nav(`/shipments/${financeShipment}`);
+  expect((await text()).includes('Not invoiced yet'), 'billing card missing');
+  await click('Create draft invoice');
+  await waitFor('/^\\/finance\\/invoices\\/\\d+$/.test(location.pathname)', 'draft invoice page');
+  financeInvoice = Number((await url()).split('/').pop());
+  await waitFor('document.body.innerText.includes("Add a line")', 'line editor');
+  await click('Add a line');
+  await setField('draft-line-0-description', '');
+  await click('Save draft');
+  await waitFor('document.body.innerText.includes("Enter a description")', 'line validation');
+  await setField('draft-line-0-description', 'Clearing fee');
+  await setField('draft-line-0-unitPrice', '1000');
+  await click('Save draft');
+  await waitFor('document.body.innerText.includes("Draft saved")', 'draft saved');
+  await waitFor('document.body.innerText.includes("1,160.00")', 'total with VAT');
+  await click('Issue invoice');
+  await waitFor('document.body.innerText.includes("Issue now")', 'issue panel');
+  expect(await evaluate('document.getElementById("due-date").value') === inDays(30), 'due date not from the terms');
+  await click('Issue now');
+  await waitFor('/^INV-/.test(document.querySelector("h1")?.innerText ?? "")', 'issued number');
+  financeNumber = await h1();
+  const t = await text();
+  expect(t.includes('Unpaid') && t.includes('Balance owed') && !t.includes('Save draft'), 'issued invoice page');
+  await shot('4b-invoice-issued');
+});
+
+await step('over the credit limit, stopping keeps the draft and proceeding issues it', async () => {
+  await signOut();
+  await signIn(ADMIN.email, ADMIN.password);
+  const limited = (await api('POST', '/api/backend/parties', {
+    name: `Finance Limited Traders ${stamp}`, roles: ['customer'], creditLimit: '100.00',
+  })).body.id;
+  const shipmentRef = await newFinanceShipment(limited);
+  await signOut();
+  await signIn(FINANCE, DEMO);
+  const draft = await api('POST', '/api/backend/invoices', { shipmentReference: shipmentRef });
+  await api('PATCH', `/api/backend/invoices/${draft.body.id}`, {
+    lines: [{ description: 'Agency fee', quantity: '1', unitPrice: '500', taxRate: '16' }],
+  });
+  await nav(`/finance/invoices/${draft.body.id}`);
+  await click('Issue invoice');
+  await waitFor('document.body.innerText.includes("Issue now")', 'issue panel');
+  await click('Issue now');
+  await waitFor('document.body.innerText.includes("Over the credit limit")', 'credit warning');
+  await shot('4b-credit-warning');
+  await click('Stop, keep it a draft');
+  await waitFor('document.body.innerText.includes("Give a reason")', 'reason required');
+  await setField('issue-credit-reason', 'Collect the overdue balance first');
+  await click('Stop, keep it a draft');
+  await waitFor('document.body.innerText.includes("was not issued")', 'stop recorded');
+  await click('Issue now');
+  await waitFor('document.body.innerText.includes("Issue past the limit")', 'warning again');
+  await setField('issue-credit-reason', 'Director approved by phone');
+  await click('Issue past the limit');
+  await waitFor('/^INV-/.test(document.querySelector("h1")?.innerText ?? "")', 'issued past the limit');
+  const t = await text();
+  expect(t.includes('Stopped at the limit') && t.includes('Issued past the limit'), 'decisions not listed');
+});
+
+await step('finance records a bank transfer that pays the invoice in full', async () => {
+  await nav('/finance/payments/new');
+  await selectByLabel('payment-customerId', `Finance Browser Traders ${stamp}`);
+  await waitFor(`!!document.getElementById("allocation-${financeInvoice}")`, 'outstanding invoice row');
+  await click('Record payment');
+  await waitFor('document.body.innerText.includes("problem")', 'error summary');
+  await setField('payment-amount', '1160');
+  await setField('payment-externalReference', `FTBROWSER${stamp}`);
+  await setField(`allocation-${financeInvoice}`, '1160.00');
+  await click('Record payment');
+  await waitFor('/^\\/finance\\/payments\\/\\d+$/.test(location.pathname)', 'payment page');
+  const t = await text();
+  expect(t.includes(financeNumber) && /^RCT-/.test(await h1()) && t.includes('Cleared'), 'payment page content');
+  await shot('4b-payment');
+  await nav(`/finance/invoices/${financeInvoice}`);
+  expect((await text()).includes('Paid'), 'invoice not paid');
+});
+
+await step('a bounced cheque makes its invoice owed again', async () => {
+  const owed = await issuedViaApi(financeCustomer, '200');
+  const cheque = await api('POST', '/api/backend/payments', {
+    customerId: financeCustomer, method: 'cheque', amount: '232.00', receivedAt: new Date(Date.now() - 3_600_000).toISOString(),
+    chequeNumber: '004512', chequeBank: 'Fictional Bank Ltd', allocations: [{ invoiceId: owed.id, amount: '232.00' }],
+  });
+  expect(cheque.status === 201, `cheque ${cheque.status}`);
+  await nav(`/finance/payments/${cheque.body.id}`);
+  await click('Cheque bounced');
+  await setField('bounce-reason', 'Refer to drawer');
+  await click('Mark bounced');
+  await waitFor('document.body.innerText.includes("This cheque bounced")', 'bounced notice');
+  await nav(`/finance/invoices/${owed.id}`);
+  expect((await text()).includes('Unpaid'), 'invoice not owed again');
+});
+
+await step('a credit note reduces what is owed', async () => {
+  const target = await issuedViaApi(financeCustomer, '300');
+  await nav(`/finance/invoices/${target.id}`);
+  await click('Issue a credit note');
+  await setField('credit-reason', 'Handling charged twice');
+  await setField('credit-line-0-description', 'Handling refund');
+  await setField('credit-line-0-unitPrice', '50');
+  await click('Issue credit note');
+  await waitFor('/CN-\\d{4}-\\d{4}/.test(document.body.innerText)', 'credit note listed');
+  expect((await text()).includes('Part paid'), 'state after credit');
+});
+
+await step('operations opens a cargo claim with the carrier; archiving the carrier is refused until management resolves it', async () => {
+  await signOut();
+  await signIn(ADMIN.email, ADMIN.password);
+  const claimShipment = await newFinanceShipment(financeCustomer, { carrierId: partnerId });
+  await signOut();
+  await signIn(OPERATIONS, DEMO);
+  await nav(`/shipments/${claimShipment}`);
+  expect(!(await text()).includes('Create draft invoice'), 'operations offered invoicing');
+  await click('Open a dispute');
+  await setField('dispute-category', 'cargo_claim');
+  await selectByLabel('dispute-party', `${partnerName} (carrier)`);
+  await setField('dispute-reason', 'Two cartons crushed at discharge');
+  await click('Open dispute');
+  await waitFor('document.body.innerText.includes("Two cartons crushed")', 'dispute listed');
+  await nav(`/agents/${partnerId}`);
+  await click('Archive');
+  await waitFor('document.body.innerText.includes("Yes, archive")', 'confirmation');
+  await click('Yes, archive');
+  await waitFor('document.body.innerText.includes("open dispute")', 'archive refused for the dispute');
+  expect((await text()).includes(`${claimShipment} (cargo claim)`), 'refusal does not name the dispute');
+  await shot('4b-archive-refused-dispute');
+  await signOut();
+  await signIn(MANAGEMENT, DEMO);
+  const open = await api('GET', `/api/backend/disputes?status=open&shipment=${claimShipment}`);
+  const disputeId = open.body.items[0].id;
+  await nav('/finance/disputes');
+  await waitFor(`!!document.querySelector('[id^="resolve"]') || document.body.innerText.includes("Resolve")`, 'resolve button');
+  await evaluate(`(() => { const li = [...document.querySelectorAll('li')].find((l) => l.innerText.includes('Two cartons crushed')); [...li.querySelectorAll('button')].find((b) => b.innerText.trim() === 'Resolve').click(); return true; })()`);
+  await setField(`resolve-${disputeId}`, 'Carrier accepted the claim and credited us');
+  await click('Mark resolved');
+  // It leaves the open list, and shows with its resolution under Resolved.
+  await waitFor('!document.body.innerText.includes("Two cartons crushed")', 'dispute left the open list');
+  await nav('/finance/disputes?status=resolved');
+  await waitFor('document.body.innerText.includes("Carrier accepted the claim")', 'resolution shown');
+  await shot('4b-disputes');
+});
+
+await step('operations views invoices but cannot change them; sales has no finance access', async () => {
+  await signOut();
+  await signIn(OPERATIONS, DEMO);
+  await nav('/finance');
+  let t = await text();
+  expect(t.includes(financeNumber) && !t.includes('Record a payment') && !t.includes('Payments to allocate'), 'operations finance list');
+  await nav(`/finance/invoices/${financeInvoice}`);
+  t = await text();
+  expect(!t.includes('Issue a credit note') && t.includes('Payment details are shown to finance'), 'operations invoice page');
+  await nav('/finance/payments');
+  expect((await text()).includes('do not have access to payments'), 'operations sees payments');
+  await signOut();
+  await signIn(SALES, DEMO);
+  await nav('/finance');
+  expect((await text()).includes('do not have access to invoices'), 'sales sees invoices');
+});
+
+await step('finance pages fit a 390 px phone screen', async () => {
+  await signOut();
+  await signIn(FINANCE, DEMO);
+  for (const path of ['/finance', `/finance/invoices/${financeInvoice}`, '/finance/payments', '/finance/payments/new', '/finance/disputes']) {
+    await nav(path);
+    await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+    await sleep(400);
+    expect(await noSideScroll(), `${path} scrolls sideways at 390 px`);
+    await send('Emulation.clearDeviceMetricsOverride');
+  }
+  await nav(`/finance/invoices/${financeInvoice}`);
+  await shot('4b-invoice-390', 390);
+  await send('Emulation.clearDeviceMetricsOverride');
+});
+
 await step('demo pages load without errors and say which data is live', async () => {
   await signOut();
   await signIn(ADMIN.email, ADMIN.password);
@@ -1155,6 +1370,8 @@ await step('demo pages load without errors and say which data is live', async ()
     '/': 'Demo data', '/parties': 'Live data', '/quotations': 'Live data', '/bookings': 'Live data', '/shipments': 'Live data',
     [`/shipments/${flowShipment}`]: 'Live data', '/shipments/new': 'Live data', [`/shipments/${flowShipment}/edit`]: 'Live data', '/settings': 'Demo data',
     '/agents': 'Live data', [`/agents/${partnerId}`]: 'Live data', '/users': 'Live data',
+    '/finance': 'Live data', '/finance/payments': 'Live data', '/finance/disputes': 'Live data',
+    [`/finance/invoices/${financeInvoice}`]: 'Live data', '/expenses': 'Demo data',
   };
   for (const [path, badge] of Object.entries(pages)) {
     await nav(path);

@@ -74,6 +74,8 @@ export class CreditService {
       amountField: string;
       decision?: CreditDecisionInput;
       user: Principal;
+      /** What is being checked, for the warning text. Defaults to a booking. */
+      subject?: 'booking' | 'invoice';
     },
   ): Promise<CreditOutcome> {
     const current = await this.currentFigures(
@@ -106,7 +108,9 @@ export class CreditService {
     if (!decision) {
       throw new ConflictException({
         message:
-          'This booking would take the customer over their credit limit. Choose to proceed, request approval or stop, and give a reason.',
+          input.subject === 'invoice'
+            ? 'Issuing this invoice would take the customer over their credit limit. Choose to proceed or stop, and give a reason.'
+            : 'This booking would take the customer over their credit limit. Choose to proceed, request approval or stop, and give a reason.',
         details: [
           {
             field: 'creditDecision',
@@ -206,15 +210,18 @@ export class CreditService {
     input: {
       customerId: number;
       bookingId: number | null;
+      /** Set instead of `bookingId` for a decision taken when issuing an invoice (Phase 4B). */
+      invoiceId?: number | null;
       outcome: RecordedOutcome;
       user: Principal;
     },
   ) {
     const { figures, reason, kind } = input.outcome;
+    const invoiceId = input.invoiceId ?? null;
     const check = await tx.orm.public.CreditCheck.create({
       customerId: input.customerId,
       bookingId: input.bookingId,
-      invoiceId: null,
+      invoiceId,
       exposure: figures.exposure as Money,
       creditLimit: figures.creditLimit as Money,
       attemptedAmount: figures.attemptedAmount as Money,
@@ -236,6 +243,7 @@ export class CreditService {
         after: {
           customerId: input.customerId,
           bookingId: input.bookingId,
+          ...(invoiceId === null ? {} : { invoiceId }),
           ...figures,
           decision: kind,
           reason,
